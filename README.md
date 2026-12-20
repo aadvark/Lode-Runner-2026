@@ -1,1 +1,111 @@
-# Lode-Runner-2026
+# BULLION RUN 3D
+
+An original 3D puzzle-platformer in the tradition of the classic 1983 dig-and-run games, played
+from an over-the-shoulder camera with an early-1990s MS-DOS look and PC-speaker sound.
+
+**To play:** open `index.html` in any modern browser (Chrome, Firefox, Edge or Safari).
+There is nothing to install, no build step and no internet connection needed. Everything (code,
+procedurally generated textures, models, sound synthesis, font) is in this folder.
+
+## The rules
+
+- Take every bar of gold in the vault.
+- When the last bar is taken, hidden **escape ladders** appear. Climb one off the top of the vault to clear it.
+- You cannot jump and you have no weapons. Your only tool is a shovel: dig a hole in the **brick** floor
+  diagonally below you, to the left or right.
+- Sentinels chase you and fall into your holes. A trapped sentinel drops any gold it carries and is
+  stuck for a short time, so you can walk across its head. Then it climbs out.
+- Bricks regrow after a few seconds. Anything still inside the hole is crushed: a sentinel is
+  destroyed and reappears near the top of the vault, and so are you.
+- Grey **stone** cannot be dug. Some bricks are **false floors** that give way when you step on them.
+- Sentinels pick up gold and drop it again somewhere else.
+- You start with 5 men and earn an extra one for every vault you clear. Progress, the hi-score and
+  settings are saved in the browser.
+
+Scoring: gold 250, trapping a sentinel 75, crushing one 75, clearing a vault 1500.
+
+## Controls
+
+| Keyboard | Action |
+|---|---|
+| Arrows / WASD | Run, climb ladders, hang along bars, drop from bars |
+| Z or J / X or K | Dig down-left / down-right |
+| Space | Dig in the direction you face |
+| Q / E, R / F | Turn / tilt the camera |
+| `-` `=` or mouse wheel | Zoom |
+| Tab or C | Toggle the elevated tactical view of the whole vault |
+| V | Reset the camera |
+| Esc or P | Pause menu |
+| M | Sound on/off |
+| `` ` `` (backquote) | Type a cheat code |
+
+**Mouse:** drag to turn the camera, left click digs left, right click digs right.
+
+**Touch:** an on-screen pad, dig buttons and camera buttons appear automatically on touch screens.
+Drag to turn the camera and pinch to zoom. You can force them on or off in Options.
+
+Left and right always follow the screen, even when the camera is turned round behind the vault.
+Bricks between the camera and your runner turn see-through (this can be switched off in Options).
+
+## Cheat codes
+
+Type a code with the `` ` `` key during play, or toggle cheats in the **CHEAT CODES** menu.
+
+| Code | Effect |
+|---|---|
+| IRONHIDE | Invincibility (toggle) |
+| NINELIVES | Unlimited lives (toggle) |
+| MIDASTOUCH | Instantly collect all gold |
+| STATUES | Freeze the sentinels (toggle) |
+| VANISH | Remove all sentinels |
+| QUICKSILVER | Faster running (toggle) |
+| SHOVELHAND | Instant digging (toggle) |
+| BEDROCK | Bricks never regrow (toggle) |
+| REGEN1 … REGEN9 | Brick regrowth speed (1 slow, 5 normal, 9 fast) |
+| DRILLBIT | Dig through stone (toggle) |
+| SKYLADDER | Raise the escape ladders now |
+| SKIPPER | Skip the current level |
+| MASTERKEY | Unlock all levels |
+| FREECAM | Free camera: fly with WASD, R/F up/down, drag to look (toggle) |
+| CLEANSLATE | Turn every cheat off |
+
+## The 20 vaults
+
+FIRST STEPS, SHOVEL WORK, FALSE FLOORS, HAND OVER HAND, UNDERCROFT, THE VAULT, LADDER MAZE,
+TWIN TOWERS, SENTRY POSTS, ONE WAY DOWN, STEPPING STONES, THE GAUNTLET, CATACOMBS, SKYWALK,
+QUICKSAND, SPIRAL, DEEP DIG, CROSSROADS, CITADEL, MOTHER LODE.
+
+Every level is checked automatically for solvability:
+
+```
+node tools/verify-levels.js   # map checks: gold reachable (with digging), a gold order exists, exit reachable
+node tools/bot-test.js        # a planning bot clears all 20 levels through the real game engine
+node tools/sim-test.js        # random-input physics soak test on every level
+node tools/scenario-test.js   # scripted checks: digging, trapping, bars, ladder exit
+node tools/show-reach.js 7    # print the cells reachable from the start of level 7
+```
+
+The tools need Node.js but the game does not.
+
+## Files
+
+```
+index.html        page shell (open this)
+css/style.css     layout, pixelated scaling, touch buttons
+js/core.js        game rules, physics, holes, sentinel AI (no browser APIs: also runs in Node)
+js/levels.js      the 20 level maps
+js/textures.js    procedural 16x16 pixel-art texture atlas
+js/renderer.js    tiny WebGL renderer: flat-shaded boxes, stepped fog, dithered see-through
+js/world.js       builds the 3D scene: vault blocks, blocky characters, gold, effects
+js/audio.js       PC-speaker style square-wave sound effects (WebAudio)
+js/font.js        5x7 bitmap font
+js/input.js       keyboard, mouse and touch input
+js/main.js        screens, menus, camera system, HUD, cheats, saving, main loop
+tools/            level verifier, solver bot and tests (Node.js)
+```
+
+## About
+
+BULLION RUN 3D is an original game. Its mechanics follow the dig-and-trap genre of the early 1980s,
+but its name, levels, characters, art, sounds and code were all made new for this project. No
+assets from any existing game are used, and all sound is synthesised live.

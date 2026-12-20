@@ -1,0 +1,263 @@
+/* Builds the 3D scene for a Game: static level mesh, characters, gold, holes, beacons, particles. */
+(function (root) {
+  'use strict';
+  var W = Core.W, H = Core.H, T = Core.T, HS = Core.HS, TL = Tex.TILE;
+
+  function hex(c) { return [parseInt(c.substr(1, 2), 16) / 255, parseInt(c.substr(3, 2), 16) / 255, parseInt(c.substr(5, 2), 16) / 255]; }
+  var COL = {
+    white: [1, 1, 1], brick: [1, 1, 1], solid: [0.95, 0.95, 1], ladder: [1, 1, 1], bar: [1, 1, 1], frame: [0.75, 0.75, 1],
+    pSuit: hex('#55FF55'), pDark: hex('#00AA00'), pLegs: hex('#5555FF'), pHead: [1, 1, 1],
+    gRobe: hex('#FF55FF'), gDark: hex('#AA00AA'), gLegs: hex('#AA00AA'),
+    gold: [1, 1, 1], beacon: [1, 1, 1], red: hex('#FF5555'), yellow: hex('#FFFF55')
+  };
+
+  function wx(e) { return e.cx + e.ox; }
+  function wy(e) { return (H - 1) - (e.cy + e.oy); }
+
+  function World() {
+    this.stat = new Batch(8192);
+    this.dyn = new Batch(4096);
+    this.version = -1;
+    this.occKey = '';
+    this.particles = [];
+    this.revealT = 0;
+    this.time = 0;
+  }
+
+  World.prototype.opaqueAt = function (g, x, y, occ) {
+    if (x < 0 || x >= W || y >= H) return true;
+    if (y < 0) return false;
+    var i = y * W + x, t = g.tiles[i];
+    if (occ && occ[i]) return false;
+    if (g.holeState[i] !== HS.NONE) return false;
+    return t === T.BRICK || t === T.SOLID || t === T.TRAP;
+  };
+
+  World.prototype.buildStatic = function (g, occ) {
+    var b = this.stat; b.reset();
+    for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
+      var i = y * W + x, t = g.tiles[i], X = x, Y = H - 1 - y;
+      var a = occ && occ[i] ? 0.3 : 1;
+      if (t === T.BRICK || t === T.TRAP || t === T.SOLID) {
+        if (g.holeState[i] !== HS.NONE) continue;
+        var skip = 0;
+        if (a === 1) {
+          if (this.opaqueAt(g, x + 1, y, occ)) skip |= 4;
+          if (this.opaqueAt(g, x - 1, y, occ)) skip |= 8;
+          if (this.opaqueAt(g, x, y - 1, occ)) skip |= 16;
+          if (this.opaqueAt(g, x, y + 1, occ)) skip |= 32;
+        }
+        if (t === T.SOLID) b.box(X, Y, 0, 0.5, 0.5, 0.5, [TL.SOLID, TL.SOLID_TOP, TL.SOLID], COL.solid, a, skip);
+        else b.box(X, Y, 0, 0.5, 0.5, 0.5, [TL.BRICK, TL.BRICK_TOP, TL.BRICK], COL.brick, a, skip);
+      } else if (t === T.LADDER || (t === T.HLADDER && g.revealed)) {
+        this.ladder(b, X, Y, a, g.raw(x, y - 1) !== T.LADDER && !(g.raw(x, y - 1) === T.HLADDER && g.revealed));
+      } else if (t === T.BAR) {
+        b.box(X, Y + 0.38, 0, 0.5, 0.06, 0.06, TL.BAR, COL.bar, a);
+        // little hanging brackets at the ends of each bar run
+        if (g.raw(x - 1, y) !== T.BAR) b.box(X - 0.46, Y + 0.44, 0, 0.04, 0.06, 0.06, TL.BAR, COL.bar, a);
+        if (g.raw(x + 1, y) !== T.BAR) b.box(X + 0.46, Y + 0.44, 0, 0.04, 0.06, 0.06, TL.BAR, COL.bar, a);
+      }
+    }
+    // frame: side pillars and bedrock
+    for (var yy = -1; yy < H; yy++) {
+      b.box(-1, H - 1 - yy, 0, 0.5, 0.5, 0.5, TL.FRAME, COL.frame, 1, yy >= 0 ? 0 : 0);
+      b.box(W, H - 1 - yy, 0, 0.5, 0.5, 0.5, TL.FRAME, COL.frame, 1, 0);
+    }
+    for (var xx = 0; xx < W; xx++) b.box(xx, -1, 0, 0.5, 0.5, 0.5, TL.FRAME, COL.frame, 1, 16);
+  };
+
+  World.prototype.ladder = function (b, X, Y, a, top) {
+    var z = -0.28;
+    b.box(X - 0.34, Y, z, 0.055, 0.5, 0.055, TL.LADDER, COL.ladder, a);
+    b.box(X + 0.34, Y, z, 0.055, 0.5, 0.055, TL.LADDER, COL.ladder, a);
+    for (var k = 0; k < 3; k++) b.box(X, Y - 0.333 + k * 0.333, z, 0.3, 0.035, 0.04, TL.LADDER, COL.ladder, a);
+    if (top) { b.box(X - 0.34, Y + 0.56, z, 0.07, 0.06, 0.07, TL.LADDER, COL.ladder, a); b.box(X + 0.34, Y + 0.56, z, 0.07, 0.06, 0.07, TL.LADDER, COL.ladder, a); }
+  };
+
+  World.prototype.update = function (g, dt) {
+    this.time += dt;
+    for (var i = this.particles.length - 1; i >= 0; i--) {
+      var p = this.particles[i];
+      p.life -= dt;
+      if (p.life <= 0) { this.particles.splice(i, 1); continue; }
+      p.vy -= (p.grav === undefined ? 9 : p.grav) * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+    }
+  };
+
+  World.prototype.burst = function (x, y, n, col, speed, life, size, grav) {
+    for (var i = 0; i < n; i++) {
+      var a = Math.random() * Math.PI * 2, u = Math.random() * 2 - 1, s = (speed || 3) * (0.4 + Math.random() * 0.6);
+      var r = Math.sqrt(1 - u * u);
+      this.particles.push({ x: x, y: y, z: 0, vx: Math.cos(a) * r * s, vy: Math.abs(u) * s + 1, vz: Math.sin(a) * r * s, life: (life || 0.7) * (0.6 + Math.random() * 0.6), col: col, size: size || 0.06, grav: grav });
+    }
+  };
+
+  // camera-dependent see-through cells; returns Uint8Array or null
+  World.prototype.computeOcclusion = function (g, eye, target, enabled) {
+    if (!enabled) return null;
+    var occ = new Uint8Array(W * H), any = false, N = 48;
+    for (var k = 1; k < N; k++) {
+      var f = k / N;
+      var px = eye[0] + (target[0] - eye[0]) * f, py = eye[1] + (target[1] - eye[1]) * f, pz = eye[2] + (target[2] - eye[2]) * f;
+      if (Math.abs(pz) > 0.62) continue;
+      for (var oy = -1; oy <= 1; oy++) {
+        var x = Math.round(px), y = Math.round(H - 1 - py + oy * 0.35);
+        if (x < 0 || x >= W || y < 0 || y >= H) continue;
+        var t = g.tiles[y * W + x];
+        if (t === T.BRICK || t === T.SOLID || t === T.TRAP || t === T.LADDER || t === T.HLADDER) { occ[y * W + x] = 1; any = true; }
+      }
+    }
+    return any ? occ : null;
+  };
+
+  World.prototype.prepare = function (g, occ) {
+    var key = occ ? Array.prototype.join.call(occ, '') : '';
+    if (g.version !== this.version || key !== this.occKey) {
+      this.buildStatic(g, occ);
+      this.version = g.version; this.occKey = key;
+    }
+  };
+
+  // ------------------------------------------------------------------ characters
+  function part(b, base, px, py, pz, angX, angZ, ox, oy, oz, hx, hy, hz, tiles, col, a) {
+    var m = M4.mul(base, M4.trans(px, py, pz));
+    if (angX) m = M4.mul(m, M4.rotX(angX));
+    if (angZ) m = M4.mul(m, M4.rotZ(angZ));
+    b.boxM(m, ox, oy, oz, hx, hy, hz, tiles, col, a);
+  }
+
+  World.prototype.drawCharacter = function (b, e, kind, t, alpha, dt) {
+    var X = wx(e), Y = wy(e) - 0.5;
+    var act = e.act, anim = e.anim || 0;
+    var targetYaw;
+    if (act === 'climb' || act === 'climbIdle') targetYaw = Math.PI;
+    else if (act === 'bar' || act === 'fall' || act === 'trapped' || act === 'spawn') targetYaw = e.facing * 0.5;
+    else targetYaw = e.facing * Math.PI / 2;
+    if (e.ryaw === undefined) e.ryaw = targetYaw;
+    var d = targetYaw - e.ryaw;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    e.ryaw += d * Math.min(1, dt * 14);
+
+    var armL = 0, armR = 0, legL = 0, legR = 0, bob = 0, lean = 0, spread = 0, jx = 0;
+    var s = Math.sin(anim * 13);
+    switch (act) {
+      case 'run': legL = s * 0.8; legR = -s * 0.8; armL = -s * 0.7; armR = s * 0.7; bob = Math.abs(Math.cos(anim * 13)) * 0.04; break;
+      case 'climb': armL = -2.7 + s * 0.45; armR = -2.7 - s * 0.45; legL = -0.5 - s * 0.4; legR = -0.5 + s * 0.4; break;
+      case 'climbIdle': armL = -2.7; armR = -2.5; legL = -0.3; legR = -0.5; break;
+      case 'bar': armL = -3.05 + s * 0.15; armR = -3.05 - s * 0.15; legL = s * 0.3; legR = -s * 0.3; bob = -0.12; break;
+      case 'fall': armL = -2.9 + Math.sin(t * 30) * 0.3; armR = -2.9 - Math.sin(t * 30) * 0.3; spread = 0.35; break;
+      case 'dig': armL = armR = -1.1 + Math.sin(t * 40) * 0.5; lean = 0.35; break;
+      case 'trapped': armL = -2.8 + Math.sin(t * 18) * 0.5; armR = -2.8 - Math.sin(t * 18) * 0.5; jx = Math.sin(t * 45) * 0.035; break;
+      case 'dead': armL = -2.5; armR = -2.5; spread = 0.5; break;
+      default: armL = Math.sin(t * 2.2) * 0.05; armR = -armL; break;
+    }
+    var base = M4.mul(M4.trans(X + jx, Y + bob, 0.05), M4.rotY(e.ryaw));
+    if (lean) base = M4.mul(base, M4.rotX(lean));
+    if (act === 'dead') {
+      var k = Math.min(1, (e.deadT || 0) / 0.8);
+      base = M4.mul(base, M4.rotY(k * 12));
+      base = M4.mul(base, M4.scale(1 - k * 0.7, 1 - k * 0.9, 1 - k * 0.7));
+    }
+    var isP = kind === 'player';
+    var suit = isP ? COL.pSuit : COL.gRobe, dark = isP ? COL.pDark : COL.gDark, legs = isP ? COL.pLegs : COL.gLegs;
+    var headTiles = isP ? [TL.FACE_P, TL.BACK_P, TL.BACK_P, TL.BACK_P, TL.BACK_P, TL.BACK_P] : [TL.FACE_G, TL.BACK_G, TL.BACK_G, TL.BACK_G, TL.BACK_G, TL.BACK_G];
+    var bodyTile = isP ? TL.SUIT_P : TL.ROBE_G;
+    if (act === 'dead' && Math.floor(t * 12) % 2) { suit = COL.red; dark = COL.red; legs = COL.red; }
+    var a = alpha;
+    // torso
+    part(b, base, 0, 0.52, 0, 0, 0, 0, 0, 0, 0.17, 0.18, 0.11, bodyTile, [1, 1, 1], a);
+    // head
+    part(b, base, 0, 0.83, 0, 0, 0, 0, 0, 0, 0.14, 0.13, 0.13, headTiles, [1, 1, 1], a);
+    if (!isP) { // sentinel antenna
+      part(b, base, 0, 1.0, 0, 0, 0, 0, 0, 0, 0.025, 0.05, 0.025, TL.WHITE, COL.red, a);
+    }
+    // arms
+    part(b, base, -0.235, 0.68, 0, armL, -spread * 0.6, 0, -0.15, 0, 0.06, 0.16, 0.06, TL.WHITE, dark, a);
+    part(b, base, 0.235, 0.68, 0, armR, spread * 0.6, 0, -0.15, 0, 0.06, 0.16, 0.06, TL.WHITE, dark, a);
+    // legs
+    part(b, base, -0.085, 0.34, 0, legL, -spread * 0.3, 0, -0.17, 0, 0.075, 0.17, 0.08, TL.WHITE, legs, a);
+    part(b, base, 0.085, 0.34, 0, legR, spread * 0.3, 0, -0.17, 0, 0.075, 0.17, 0.08, TL.WHITE, legs, a);
+    if (e.gold) part(b, base, 0, 1.1, 0, 0, 0, 0, 0, 0, 0.14, 0.08, 0.1, [TL.GOLD, TL.GOLD_TOP, TL.GOLD], COL.gold, a);
+  };
+
+  // ------------------------------------------------------------------ dynamic scene
+  World.prototype.drawDynamic = function (g, dt, opts) {
+    var b = this.dyn, t = this.time; b.reset();
+    opts = opts || {};
+    // gold
+    for (var i = 0; i < W * H; i++) {
+      if (!g.goldMap[i]) continue;
+      var x = i % W, y = (i / W) | 0, X = x, Y = H - 1 - y;
+      var m = M4.mul(M4.trans(X, Y - 0.3 + Math.sin(t * 3 + x) * 0.05, 0.05), M4.rotY(t * 1.6 + x * 0.7));
+      b.boxM(m, 0, 0, 0, 0.24, 0.12, 0.15, [TL.GOLD, TL.GOLD, TL.GOLD, TL.GOLD, TL.GOLD_TOP, TL.GOLD], COL.gold, 1);
+      b.boxM(m, 0, 0.16, 0, 0.16, 0.05, 0.1, [TL.GOLD, TL.GOLD, TL.GOLD, TL.GOLD, TL.GOLD_TOP, TL.GOLD], COL.gold, 1);
+    }
+    // holes being dug / refilling
+    for (var h = 0; h < g.holes.length; h++) {
+      var ho = g.holes[h], HX = ho.x, HY = H - 1 - ho.y, solid = ho.orig === T.SOLID;
+      if (ho.state === HS.DIG) {
+        var p = 1 - Math.max(0, ho.t) / ho.dur, hh = Math.max(0.02, 1 - p);
+        b.box(HX, HY - 0.5 + hh / 2, 0, 0.5, hh / 2, 0.5, solid ? TL.SOLID : TL.RUBBLE, [1, 1, 1], 1);
+      } else if (ho.state === HS.FILL) {
+        var q = 1 - Math.max(0, ho.t) / ho.dur, fh = Math.max(0.02, q);
+        b.box(HX, HY - 0.5 + fh / 2, 0, 0.5 * (0.6 + 0.4 * q), fh / 2, 0.5 * (0.6 + 0.4 * q), solid ? [TL.SOLID, TL.SOLID_TOP, TL.SOLID] : [TL.BRICK, TL.BRICK_TOP, TL.BRICK], [1, 1, 1], 1);
+      } else if (ho.state === HS.OPEN && !g.cheats.noRegen && ho.t < 1.2 && Math.floor(t * 10) % 2) {
+        // warning flicker shortly before the brick returns
+        b.box(HX, HY - 0.47, 0, 0.48, 0.03, 0.48, TL.RUBBLE, [1, 1, 1], 0.6);
+      }
+    }
+    // exit beacons
+    if (g.exitOpen) {
+      for (var ex = 0; ex < W; ex++) {
+        if (!g.isLadder(ex, 0)) continue;
+        var bm = M4.mul(M4.trans(ex, H - 1 + 1.25 + Math.sin(t * 4) * 0.1, -0.28), M4.mul(M4.rotY(t * 3), M4.rotZ(Math.PI / 4)));
+        var fl = Math.floor(t * 8) % 2 ? [1, 1, 1] : COL.yellow;
+        b.boxM(bm, 0, 0, 0, 0.18, 0.18, 0.18, TL.BEACON, fl, 1);
+        for (var c = 0; c < 3; c++) {
+          var cy = H - 1 + 0.6 + ((t * 1.5 + c / 3) % 1) * 1.6;
+          b.box(ex, cy, -0.28, 0.25 - c * 0.05, 0.03, 0.03, TL.WHITE, COL.yellow, 1);
+        }
+      }
+    }
+    // guards
+    for (var k = 0; k < g.guards.length; k++) {
+      var ge = g.guards[k];
+      if (!ge.alive) continue;
+      var a = 1;
+      if (ge.spawnT > 0) { a = Math.max(0.08, 1 - ge.spawnT / Core.CFG.respawnDelay); if (Math.floor(t * 16) % 2) a *= 0.5; }
+      this.drawCharacter(b, ge, 'guard', t, a, dt);
+    }
+    // player
+    var pl = g.player;
+    if (g.state === 'dying') pl.deadT = (pl.deadT || 0) + dt; else pl.deadT = 0;
+    if (!(g.state === 'dying' && pl.deadT > 1.0) && !opts.hidePlayer) {
+      var pa = g.cheats.invincible && Math.floor(t * 8) % 4 === 0 ? 0.55 : 1;
+      this.drawCharacter(b, pl, 'player', t, pa, dt);
+    }
+    // particles
+    for (var pi = 0; pi < this.particles.length; pi++) {
+      var pp = this.particles[pi];
+      b.box(pp.x, pp.y, pp.z, pp.size, pp.size, pp.size, TL.WHITE, pp.col, 1);
+    }
+  };
+
+  World.prototype.onEvent = function (g, name, data) {
+    var p = g.player, X = wx(p), Y = wy(p);
+    switch (name) {
+      case 'gold': this.burst(X, Y, 14, COL.yellow, 3, 0.6, 0.05); break;
+      case 'dig': this.burst(data.x, H - 1 - data.y + 0.4, 10, hex('#FF7722'), 2.5, 0.6, 0.06); break;
+      case 'regen': this.burst(data.x, H - 1 - data.y + 0.5, 6, hex('#AA0000'), 1.5, 0.4, 0.05); break;
+      case 'guardDie': if (data) this.burst(wx(data), wy(data), 16, COL.gRobe, 3, 0.8, 0.06); break;
+      case 'death': this.burst(X, Y, 30, COL.pSuit, 4, 1.2, 0.07); break;
+      case 'reveal':
+        for (var i = 0; i < W * H; i++) if (g.tiles[i] === T.HLADDER) this.burst(i % W, H - 1 - ((i / W) | 0), 4, [1, 1, 1], 1.5, 0.8, 0.05, 0);
+        break;
+      case 'trap': if (data) this.burst(wx(data), wy(data) + 0.3, 8, COL.gRobe, 2, 0.5, 0.05); break;
+    }
+  };
+
+  root.World = World;
+  root.WCOL = COL;
+})(this);
