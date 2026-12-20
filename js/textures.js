@@ -10,7 +10,10 @@
   var TILE = {
     WHITE: 0, BRICK: 1, BRICK_TOP: 2, SOLID: 3, SOLID_TOP: 4, LADDER: 5, BAR: 6, GOLD: 7,
     FACE_P: 8, FACE_G: 9, SUIT_P: 10, ROBE_G: 11, FRAME: 12, BEACON: 13, RUBBLE: 14, GOLD_TOP: 15,
-    BACK_P: 16, BACK_G: 17, LOGO_BRICK: 18, SPARK: 19, WALL: 20, LIMB_P: 21, LIMB_G: 22
+    BACK_P: 16, BACK_G: 17, LOGO_BRICK: 18, SPARK: 19, WALL: 20, LIMB_P: 21, LIMB_G: 22,
+    // 2026 (mine) materials: the mine shader picks a procedural material by tile id
+    SKIN: 23, DENIM: 24, SHIRT: 25, LEATHER: 26, HELMET: 27, STEEL: 28, CHROME: 29, WOOD_V: 30, WOOD_H: 31,
+    IRON: 32, ROCKWALL: 33, DARK: 34, GLASS: 35, HAZARD: 36, WOOD_C: 37
   };
   var SIZE = 128, T = 16;
 

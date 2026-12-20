@@ -18,6 +18,13 @@
     gold: [1, 1, 1], beacon: [1, 1, 1], red: hex('#FF2E4A'), yellow: hex('#FFD35C'),
     dig: hex('#FF7A2A'), regen: hex('#FF4A1A'), antenna: hex('#FF2E4A')
   };
+  var MINE = {
+    white: [1, 1, 1], brick: [1, 1, 1], solid: [1, 1, 1], ladder: [1, 1, 1], bar: [1, 1, 1], frame: [1, 1, 1],
+    pSuit: [0.6, 0.45, 0.3], pDark: [1, 1, 1], pLegs: [1, 1, 1], pHead: [1, 1, 1],
+    gRobe: hex('#FF6A2A'), gDark: [1, 1, 1], gLegs: [1, 1, 1],
+    gold: [1, 1, 1], beacon: [1, 1, 1], red: hex('#FF3A2A'), yellow: hex('#FFD070'),
+    dig: [1, 1, 1], regen: [1, 1, 1], antenna: hex('#FF2E2A')
+  };
   var COL = {};
   function useCol(src) { for (var k in src) COL[k] = src[k]; }
   useCol(CLASSIC);
@@ -35,15 +42,25 @@
     this.time = 0;
     this.modern = false;
     this.glow = new FxBatch(512);
+    this.dust = new FxBatch(256);
+    this.mine = false;
+    this.mode = 'classic';
+    this.lanterns = [];
+    this.spot = null;
     this.shade = new FxBatch(256);
     this.lights = [];
   }
 
-  World.prototype.setModern = function (on) {
-    this.modern = !!on;
-    useCol(on ? MODERN : CLASSIC);
+  // 'classic' = 1983, 'y2k', 'mine' = 2026
+  World.prototype.setMode = function (mode) {
+    this.mode = mode;
+    this.modern = mode !== 'classic';
+    this.mine = mode === 'mine';
+    useCol(mode === 'mine' ? MINE : mode === 'y2k' ? MODERN : CLASSIC);
     this.version = -1;
+    this.particles = [];
   };
+  World.prototype.setModern = function (on) { this.setMode(on ? 'y2k' : 'classic'); };
 
   World.prototype.opaqueAt = function (g, x, y, occ) {
     if (x < 0 || x >= W || y >= H) return true;
@@ -55,6 +72,7 @@
   };
 
   World.prototype.buildStatic = function (g, occ) {
+    if (this.mine) return this.buildStaticMine(g, occ);
     var b = this.stat; b.reset();
     for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
       var i = y * W + x, t = g.tiles[i], X = x, Y = H - 1 - y;
@@ -86,7 +104,7 @@
     }
     for (var xx = 0; xx < W; xx++) b.box(xx, -1, 0, 0.5, 0.5, 0.5, TL.FRAME, COL.frame, 1, 16);
     // 2026: a lit back wall behind the vault (front face only, so it never blocks a rotated camera)
-    if (this.modern) {
+    if (this.mode === 'y2k') {
       for (var wy0 = -1; wy0 < H; wy0++) for (var wx0 = -1; wx0 <= W; wx0++) b.box(wx0, H - 1 - wy0, -0.6, 0.5, 0.5, 0.05, TL.WALL, [1, 1, 1], 1, 62);
     }
   };
@@ -110,11 +128,11 @@
     }
   };
 
-  World.prototype.burst = function (x, y, n, col, speed, life, size, grav) {
+  World.prototype.burst = function (x, y, n, col, speed, life, size, grav, tile, dust) {
     for (var i = 0; i < n; i++) {
       var a = Math.random() * Math.PI * 2, u = Math.random() * 2 - 1, s = (speed || 3) * (0.4 + Math.random() * 0.6);
       var r = Math.sqrt(1 - u * u);
-      this.particles.push({ x: x, y: y, z: 0, vx: Math.cos(a) * r * s, vy: Math.abs(u) * s + 1, vz: Math.sin(a) * r * s, life: (life || 0.7) * (0.6 + Math.random() * 0.6), col: col, size: size || 0.06, grav: grav });
+      this.particles.push({ x: x, y: y, z: 0, vx: Math.cos(a) * r * s, vy: Math.abs(u) * s + 1, vz: Math.sin(a) * r * s, life: (life || 0.7) * (0.6 + Math.random() * 0.6), col: col, size: size || 0.06, grav: grav, tile: tile, dust: dust, rot: Math.random() * 6 });
     }
   };
 
@@ -186,6 +204,11 @@
       base = M4.mul(base, M4.scale(1 - k * 0.7, 1 - k * 0.9, 1 - k * 0.7));
     }
     var isP = kind === 'player';
+    if (this.mine) {
+      var P = { armL: armL, armR: armR, legL: legL, legR: legR, spread: spread, act: act, flash: act === 'dead' && Math.floor(t * 12) % 2 };
+      if (isP) this.drawMiner(b, e, P, base, t, alpha); else this.drawRobot(b, e, P, base, t, alpha);
+      return;
+    }
     var suit = isP ? COL.pSuit : COL.gRobe, dark = isP ? COL.pDark : COL.gDark, legs = isP ? COL.pLegs : COL.gLegs;
     var headTiles = isP ? [TL.FACE_P, TL.BACK_P, TL.BACK_P, TL.BACK_P, TL.BACK_P, TL.BACK_P] : [TL.FACE_G, TL.BACK_G, TL.BACK_G, TL.BACK_G, TL.BACK_G, TL.BACK_G];
     var bodyTile = isP ? TL.SUIT_P : TL.ROBE_G;
@@ -225,6 +248,7 @@
     for (var i = 0; i < W * H; i++) {
       if (!g.goldMap[i]) continue;
       var x = i % W, y = (i / W) | 0, X = x, Y = H - 1 - y;
+      if (this.mine) { this.nuggets(b, M4.trans(X, Y - 0.4, 0.08), i, 1.15, 1); continue; }
       var m = M4.mul(M4.trans(X, Y - 0.3 + Math.sin(t * 3 + x) * 0.05, 0.05), M4.rotY(t * 1.6 + x * 0.7));
       b.boxM(m, 0, 0, 0, 0.24, 0.12, 0.15, [TL.GOLD, TL.GOLD, TL.GOLD, TL.GOLD, TL.GOLD_TOP, TL.GOLD], COL.gold, 1);
       b.boxM(m, 0, 0.16, 0, 0.16, 0.05, 0.1, [TL.GOLD, TL.GOLD, TL.GOLD, TL.GOLD, TL.GOLD_TOP, TL.GOLD], COL.gold, 1);
@@ -247,6 +271,7 @@
     if (g.exitOpen) {
       for (var ex = 0; ex < W; ex++) {
         if (!g.isLadder(ex, 0)) continue;
+        if (this.mine) { (this.exitPos = this.exitPos || {})[ex] = this.exitLantern(b, ex, t); continue; }
         var bm = M4.mul(M4.trans(ex, H - 1 + 1.25 + Math.sin(t * 4) * 0.1, -0.28), M4.mul(M4.rotY(t * 3), M4.rotZ(Math.PI / 4)));
         var fl = Math.floor(t * 8) % 2 ? [1, 1, 1] : COL.yellow;
         b.boxM(bm, 0, 0, 0, 0.18, 0.18, 0.18, TL.BEACON, fl, 1);
@@ -268,15 +293,18 @@
     var pl = g.player;
     if (g.state === 'dying') pl.deadT = (pl.deadT || 0) + dt; else pl.deadT = 0;
     if (!(g.state === 'dying' && pl.deadT > 1.0) && !opts.hidePlayer) {
-      var pa = g.cheats.invincible && Math.floor(t * 8) % 4 === 0 ? 0.55 : 1;
+      var pa = g.cheats.invincible && !this.mine && Math.floor(t * 8) % 4 === 0 ? 0.55 : 1;
       this.drawCharacter(b, pl, 'player', t, pa, dt);
     }
     // particles
     for (var pi = 0; pi < this.particles.length; pi++) {
       var pp = this.particles[pi];
+      if (pp.dust) continue;
+      if (pp.tile !== undefined) { b.boxM(M4.mul(M4.trans(pp.x, pp.y, pp.z), M4.rotY(pp.rot + pp.life * 6)), 0, 0, 0, pp.size, pp.size * 0.8, pp.size, pp.tile, pp.col, 1); continue; }
       b.box(pp.x, pp.y, pp.z, pp.size, pp.size, pp.size, TL.SPARK, pp.col, 1);
     }
-    if (this.modern) this.drawFx(g, opts);
+    if (this.mine) this.drawFxMine(g, opts);
+    else if (this.modern) this.drawFx(g, opts);
   };
 
   // ------------------------------------------------------------------ 2026 extras: glows, contact shadows, lights
@@ -349,6 +377,23 @@
 
   World.prototype.onEvent = function (g, name, data) {
     var p = g.player, X = wx(p), Y = wy(p);
+    if (this.mine) {
+      switch (name) {
+        case 'gold': this.burst(X, Y, 16, hex('#FFC850'), 2.5, 0.6, 0.035); return;
+        case 'dig':
+          this.burst(data.x, H - 1 - data.y + 0.4, 9, [1, 1, 1], 2.6, 0.7, 0.05, 9, TL.BRICK);
+          this.burst(data.x, H - 1 - data.y + 0.3, 8, [1, 1, 1], 0.8, 1.2, 0.22, -0.5, undefined, true);
+          return;
+        case 'regen': this.burst(data.x, H - 1 - data.y + 0.5, 6, [1, 1, 1], 0.6, 1.0, 0.2, -0.3, undefined, true); return;
+        case 'guardDie': if (data) { this.burst(wx(data), wy(data), 18, hex('#FF7A2A'), 3.5, 0.6, 0.03); this.burst(wx(data), wy(data), 6, [1, 1, 1], 2, 0.8, 0.05, 9, TL.STEEL); } return;
+        case 'death': this.burst(X, Y, 10, [1, 1, 1], 1, 1.4, 0.25, -0.3, undefined, true); return;
+        case 'reveal':
+          for (var ri = 0; ri < W * H; ri++) if (g.tiles[ri] === T.HLADDER) this.burst(ri % W, H - 1 - ((ri / W) | 0), 3, [1, 1, 1], 0.6, 1.0, 0.18, -0.3, undefined, true);
+          return;
+        case 'trap': if (data) this.burst(wx(data), wy(data) + 0.3, 6, [1, 1, 1], 0.7, 1.0, 0.2, -0.3, undefined, true); return;
+      }
+      return;
+    }
     switch (name) {
       case 'gold': this.burst(X, Y, 14, COL.yellow, 3, 0.6, 0.05); break;
       case 'dig': this.burst(data.x, H - 1 - data.y + 0.4, 10, COL.dig, 2.5, 0.6, 0.06); break;

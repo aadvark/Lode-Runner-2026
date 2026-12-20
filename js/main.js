@@ -58,25 +58,38 @@
    ['L', '#A9B8CF'], ['D', '#62708A'], ['b', '#6F9CFF'], ['g', '#6CFFB0'], ['c', '#6FE9FF'], ['r', '#FF5E6C'], ['m', '#FF7AE0'],
    ['Y', '#FFD35C'], ['W', '#EEF4FF'], ['O', '#FF8A3D'], ['o', '#D9541E'], ['d', '#3A0A0A'], ['s', '#2A2F3A'], ['k', '#1A2040']]
     .forEach(function (e) { MPAL[PAL[e[0]].toUpperCase()] = e[1]; });
+  // Three looks, one game - a nod to how computer graphics change every two decades:
+  //   1983  low-res pixels, 16 colours, flat shading, bitmap font
+  //   Y2K   glossy neon, bloom, star field, smooth canvas UI
+  //   2026  an underground mine: modelled miner and robots, procedural rock, lantern and headlamp
+  //         lighting, cinematic grading and a modern HTML interface
+  var MINE = false;
+  var SKINS = ['1983', 'y2k', '2026'], SKIN_MODE = { '1983': 'classic', y2k: 'y2k', '2026': 'mine' };
+  if (SKINS.indexOf(save.skin) < 0) save.skin = '1983';
   var styleBtn = touchPad.querySelector('[data-k="style"]');
+  var ui26 = document.getElementById('ui26');
   function applySkin() {
-    var want = save.skin === '2026';
-    var ok = R.setModern(want);
-    MOD = ok;
-    world.setModern(ok);
-    Font.setModern(ok, MPAL);
-    stage.classList.toggle('modern', ok);
-    if (styleBtn) styleBtn.textContent = ok ? "'26" : "'83";
+    var want = SKIN_MODE[save.skin], got = R.setMode(want);
+    MOD = got !== 'classic'; MINE = got === 'mine';
+    world.setMode(got);
+    Font.setModern(MOD, MPAL);
+    stage.classList.toggle('modern', MOD);
+    stage.classList.toggle('mine', MINE);
+    ui.style.display = MINE ? 'none' : '';
+    UI26.setActive(MINE);
+    if (styleBtn) styleBtn.textContent = { '1983': "'83", y2k: 'Y2K', '2026': "'26" }[save.skin];
     resize();
-    if (want && !ok) { save.skin = '1983'; persist(); toast('2026 STYLE NOT SUPPORTED HERE', PAL.r); }
+    if (got !== want) { save.skin = '1983'; persist(); toast('THIS STYLE IS NOT SUPPORTED HERE', PAL.r); applySkin(); }
   }
-  function toggleSkin() {
-    save.skin = save.skin === '2026' ? '1983' : '2026'; persist();
+  function setSkin(v) {
+    if (SKINS.indexOf(v) < 0 || v === save.skin) return;
+    save.skin = v; persist();
     applySkin();
-    toast(save.skin === '2026' ? 'STYLE: 2026' : 'STYLE: 1983', PAL.c);
+    toast('STYLE: ' + styleName() + ' ' + { '1983': '(CLASSIC)', y2k: '(MILLENNIUM)', '2026': '(MODERN)' }[save.skin], PAL.c);
     Snd.play('select');
   }
-  function styleName() { return save.skin === '2026' ? '2026' : '1983'; }
+  function toggleSkin(d) { setSkin(SKINS[(SKINS.indexOf(save.skin) + (d || 1) + SKINS.length) % SKINS.length]); }
+  function styleName() { return save.skin === 'y2k' ? 'Y2K' : save.skin; }
 
   // ------------------------------------------------------------------ app state
   var app = {
@@ -298,7 +311,7 @@
       it.push({ label: 'CONTROLS & RULES', fn: function () { go('controls'); } });
       it.push({ label: 'CHEAT CODES', fn: function () { go('cheats'); } });
       it.push({ label: 'OPTIONS', fn: function () { go('options'); } });
-      it.push({ label: 'STYLE: ' + styleName() + (MOD ? '  (MODERN)' : '  (CLASSIC)'), fn: function () { toggleSkin(); }, adj: true });
+      it.push({ label: 'STYLE: ' + styleName() + { '1983': '  (CLASSIC)', y2k: '  (MILLENNIUM)', '2026': '  (MODERN)' }[save.skin], fn: function (d) { toggleSkin(d); }, adj: true });
       return it;
     }
     if (s === 'pause') {
@@ -306,7 +319,7 @@
         { label: 'RESUME', fn: function () { app.screen = 'play'; app.back = []; Snd.play('select'); } },
         { label: 'RESTART LEVEL  (COSTS A LIFE)', fn: function () { app.back = []; app.screen = 'play'; app.game.killPlayer('restart'); if (app.game.state !== 'dying') { app.game.state = 'dying'; app.game.stateT = 0.2; } } },
         { label: 'VIEW: ' + (cam.mode === 'tactical' ? 'TACTICAL' : 'OVER-THE-SHOULDER'), fn: function () { cam.mode = cam.mode === 'tactical' ? 'shoulder' : 'tactical'; Snd.play('menu'); } },
-        { label: 'STYLE: ' + styleName(), fn: function () { toggleSkin(); } },
+        { label: 'STYLE: ' + styleName(), fn: function (d) { toggleSkin(d); }, adj: true },
         { label: 'CONTROLS & RULES', fn: function () { go('controls'); } },
         { label: 'CHEATS', fn: function () { go('cheats'); } },
         { label: 'OPTIONS', fn: function () { go('options'); } },
@@ -315,7 +328,7 @@
     }
     if (s === 'options') {
       return [
-        { label: 'STYLE: ' + (save.skin === '2026' ? '2026 MODERN' : '1983 CLASSIC'), fn: function () { toggleSkin(); }, adj: true },
+        { label: 'STYLE: ' + { '1983': '1983 CLASSIC', y2k: 'Y2K MILLENNIUM', '2026': '2026 MODERN' }[save.skin], fn: function (d) { toggleSkin(d); }, adj: true },
         { label: 'SOUND: ' + onOff(save.sound), fn: function () { save.sound = !save.sound; Snd.setEnabled(save.sound); persist(); Snd.play('select'); }, adj: true },
         { label: (MOD ? 'RESOLUTION: ' + ['', 'FAST', 'BALANCED', 'SHARP'][save.pix] : 'PIXELS: ' + ['', 'CHUNKY', 'NORMAL', 'FINE'][save.pix]), fn: function (d) { save.pix = ((save.pix - 1 + (d || 1) + 3) % 3) + 1; persist(); resize(); }, adj: true },
         { label: 'MOUSE/TOUCH TURN SPEED: ' + save.sens, fn: function (d) { save.sens = ((save.sens - 1 + (d || 1) + 5) % 5) + 1; persist(); }, adj: true },
@@ -766,6 +779,27 @@
   }
 
   // ------------------------------------------------------------------ main loop
+  // 2026 interface: actions from the HTML menus
+  UI26.init(ui26, {
+    app: app, save: save, cheats: cheats, LEVELS: LEVELS, items: menuItems, anyCheat: anyCheat, touch: function () { return Input.touchUsed(); },
+    hover: function (kind, i) { if (kind === 'level') app.levelSel = i; else if (app.sel !== i) app.sel = i; },
+    act: function (kind, i, v) {
+      Input.clearKeys();
+      if (kind === 'item' || kind === 'dec' || kind === 'inc') {
+        var it = menuItems()[i]; if (!it) return;
+        app.sel = i;
+        it.fn(kind === 'dec' ? -1 : kind === 'inc' ? 1 : undefined);
+        if (kind !== 'item') Snd.play('menu');
+      } else if (kind === 'style') setSkin(v);
+      else if (kind === 'level') {
+        app.levelSel = i;
+        if (i < save.unlocked) { app.back = []; newGame(i); Snd.play('start'); } else Snd.play('bad');
+      } else if (kind === 'back') goBack();
+      else if (kind === 'start') { if (app.screen === 'intro') { app.screen = 'play'; app.acc = 0; Snd.play('start'); } }
+      else if (kind === 'pause') { if (app.screen === 'play') { app.screen = 'pause'; app.sel = 0; app.back = []; Snd.stopFall(); Snd.play('select'); } }
+    }
+  });
+
   var last = performance.now();
   applySkin();
 
@@ -773,7 +807,7 @@
     var dt = Math.min(0.1, (now - last) / 1000); last = now;
     app.t += dt;
     if (Input.hit(['KeyM']) && app.screen !== 'code') { save.sound = !save.sound; Snd.setEnabled(save.sound); persist(); toast('SOUND ' + onOff(save.sound), PAL.c); }
-    if ((Input.hit(['KeyG']) && app.screen !== 'code') || Input.hit(['__style'])) toggleSkin();
+    if ((Input.hit(['KeyG']) && app.screen !== 'code') || Input.hit(['__style'])) toggleSkin(1);
 
     var g = app.game, scr = app.screen;
     // ---------------- update
@@ -823,21 +857,25 @@
       var proj = M4.persp(Math.PI / 3, aspect, 0.1, 300);
       var view = M4.lookAt(cam.eye, cam.look, [0, 1, 0]);
       world.drawDynamic(scene, scr === 'play' || scene === app.demo ? dt : 0, {
-        hidePlayer: hide, camR: [view[0], view[4], view[8]], camU: [view[1], view[5], view[9]], focus: cam.look
+        hidePlayer: hide, camR: [view[0], view[4], view[8]], camU: [view[1], view[5], view[9]], focus: cam.look, eye: cam.eye
       });
       R.fog = cam.fog;
-      R.bright = scr === 'pause' || scr === 'gameover' || scr === 'victory' ? 0.55 : hide ? (MOD ? 0.6 : 0.5) : 1;
-      R.eye = cam.eye; R.time = app.t; R.lights = world.lights;
+      R.bright = scr === 'pause' || scr === 'gameover' || scr === 'victory' ? (MINE ? 0.7 : 0.55) : hide ? (MINE ? 0.85 : MOD ? 0.6 : 0.5) : 1;
+      R.eye = cam.eye; R.time = app.t; R.lights = world.lights; R.spot = world.spot;
       R.begin(M4.mul(proj, view));
       R.draw(world.stat);
       R.draw(world.dyn);
-      if (MOD) { R.drawFx(world.shade, 'shade'); R.drawFx(world.glow, 'add'); }
+      if (MOD) { R.drawFx(world.shade, 'shade'); if (MINE) R.drawFx(world.dust, 'alpha'); R.drawFx(world.glow, 'add'); }
       R.end();
     }
 
     // ---------------- UI
     uctx.clearRect(0, 0, uiW + 1, uiH + 1);
-    switch (scr) {
+    if (MINE) {
+      app.hits = [];
+      for (var ti = app.toasts.length - 1; ti >= 0; ti--) { app.toasts[ti].t -= dt; if (app.toasts[ti].t <= 0) app.toasts.splice(ti, 1); }
+      UI26.render(scr);
+    } else switch (scr) {
       case 'title': drawTitle(); break;
       case 'levels': drawLevels(); break;
       case 'controls': drawControls(); break;
@@ -850,16 +888,16 @@
       case 'gameover': drawOver('GAME OVER', 'THE SENTINELS KEEP THE GOLD'); break;
       case 'victory': drawOver('VICTORY!', 'ALL 20 VAULTS EMPTIED'); break;
     }
-    if (g && scr !== 'title' && scr !== 'levels') scoreBar();
-    if (scr === 'play' && g) {
+    if (!MINE && g && scr !== 'title' && scr !== 'levels') scoreBar();
+    if (!MINE && scr === 'play' && g) {
       if (g.exitOpen && g.state === 'play' && blink(2)) ctr('CLIMB TO THE TOP!', 6 + app.toasts.length * 10, PAL.g, 1, PAL.K);
       if (cheats.freecam) txt('FREE CAMERA', 4, 4, PAL.m);
       if (g.state === 'won') ctr('VAULT CLEARED!', Math.round(uiH * 0.3), PAL.Y, 2, PAL.N);
     }
-    drawToasts(dt);
+    if (!MINE) drawToasts(dt);
 
     // touch pad visibility
-    var showTouch = (save.touch === 'on' || (save.touch === 'auto' && Input.touchUsed())) && (scr === 'play' || scr === 'intro');
+    var showTouch = (save.touch === 'on' || (save.touch === 'auto' && Input.touchUsed())) && (scr === 'play' || (scr === 'intro' && !MINE));
     touchPad.style.display = showTouch ? 'block' : 'none';
 
     Input.endFrame();

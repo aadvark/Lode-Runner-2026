@@ -130,6 +130,127 @@
     }
   };
 
+  // Single vertex with its own normal (smooth meshes)
+  Batch.prototype.vtx = function (x, y, z, u, v, r, g, b, a, nx, ny, nz) {
+    var d = this.data, i = this.n * VF;
+    d[i] = x; d[i + 1] = y; d[i + 2] = z; d[i + 3] = u; d[i + 4] = v;
+    d[i + 5] = r; d[i + 6] = g; d[i + 7] = b; d[i + 8] = a; d[i + 9] = nx; d[i + 10] = ny; d[i + 11] = nz;
+    this.n++;
+  };
+  // Smooth mesh template (see Mesh below) placed by matrix m, scaled by s and offset by o in local space.
+  // Template uv (0..1) is mapped inside the tile, so shaders can use it as a local surface coordinate.
+  Batch.prototype.meshM = function (m, tm, ox, oy, oz, sx, sy, sz, tile, col, alpha) {
+    var nv = tm.length / 8;
+    this.ensure(nv);
+    var a = alpha === undefined ? 1 : alpha, uv = Tex.uv(tile), du = uv[2] - uv[0], dv = uv[3] - uv[1];
+    for (var k = 0; k < tm.length; k += 8) {
+      var lx = ox + tm[k] * sx, ly = oy + tm[k + 1] * sy, lz = oz + tm[k + 2] * sz;
+      var nx = tm[k + 3] / sx, ny = tm[k + 4] / sy, nz = tm[k + 5] / sz;
+      var wx = m[0] * nx + m[4] * ny + m[8] * nz, wy = m[1] * nx + m[5] * ny + m[9] * nz, wz = m[2] * nx + m[6] * ny + m[10] * nz;
+      var nl = Math.hypot(wx, wy, wz) || 1;
+      this.vtx(m[0] * lx + m[4] * ly + m[8] * lz + m[12], m[1] * lx + m[5] * ly + m[9] * lz + m[13], m[2] * lx + m[6] * ly + m[10] * lz + m[14],
+        uv[0] + du * tm[k + 6], uv[1] + dv * tm[k + 7], col[0], col[1], col[2], a, wx / nl, wy / nl, wz / nl);
+    }
+  };
+
+  // ---------------------------------------------------------------- smooth mesh templates
+  // Each is a flat Float32Array of triangles: x y z nx ny nz u v, unit-sized around the origin.
+  var Mesh = (function () {
+    function hash3(x, y, z) { var h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return h - Math.floor(h); }
+    function vnoise(x, y, z) {
+      var ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z), fx = x - ix, fy = y - iy, fz = z - iz;
+      fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy); fz = fz * fz * (3 - 2 * fz);
+      function L(a, b, t) { return a + (b - a) * t; }
+      return L(L(L(hash3(ix, iy, iz), hash3(ix + 1, iy, iz), fx), L(hash3(ix, iy + 1, iz), hash3(ix + 1, iy + 1, iz), fx), fy),
+               L(L(hash3(ix, iy, iz + 1), hash3(ix + 1, iy, iz + 1), fx), L(hash3(ix, iy + 1, iz + 1), hash3(ix + 1, iy + 1, iz + 1), fx), fy), fz);
+    }
+    // parametric surface f(u, v) -> [x, y, z]; u around, v from bottom pole to top pole
+    function surface(f, nu, nv) {
+      var P = [], N = [], i, j;
+      for (j = 0; j <= nv; j++) { P[j] = []; for (i = 0; i <= nu; i++) P[j][i] = f(i / nu, j / nv); }
+      var e = 1e-3;
+      for (j = 0; j <= nv; j++) {
+        N[j] = [];
+        for (i = 0; i <= nu; i++) {
+          var u = i / nu, v = Math.min(1 - e, Math.max(e, j / nv));
+          var a = f(u + e, v), b = f(u - e, v), c = f(u, v + e), d = f(u, v - e);
+          var tu = [a[0] - b[0], a[1] - b[1], a[2] - b[2]], tv = [c[0] - d[0], c[1] - d[1], c[2] - d[2]];
+          var n = [tu[1] * tv[2] - tu[2] * tv[1], tu[2] * tv[0] - tu[0] * tv[2], tu[0] * tv[1] - tu[1] * tv[0]];
+          var l = Math.hypot(n[0], n[1], n[2]);
+          var p = P[j][i];
+          if (l < 1e-9) n = [0, j === 0 ? -1 : 1, 0]; else n = [n[0] / l, n[1] / l, n[2] / l];
+          if (n[0] * p[0] + n[1] * p[1] + n[2] * p[2] < 0) n = [-n[0], -n[1], -n[2]];
+          N[j][i] = n;
+        }
+      }
+      var out = [];
+      function push(j, i) { var p = P[j][i], n = N[j][i]; out.push(p[0], p[1], p[2], n[0], n[1], n[2], i / nu, j / nv); }
+      function tri(a, b, c) {
+        var pa = P[a[0]][a[1]], pb = P[b[0]][b[1]], pc = P[c[0]][c[1]];
+        var ux = pb[0] - pa[0], uy = pb[1] - pa[1], uz = pb[2] - pa[2], wx = pc[0] - pa[0], wy = pc[1] - pa[1], wz = pc[2] - pa[2];
+        var fx = uy * wz - uz * wy, fy = uz * wx - ux * wz, fz = ux * wy - uy * wx;
+        if (Math.hypot(fx, fy, fz) < 1e-10) return;
+        var na = N[a[0]][a[1]], nb = N[b[0]][b[1]], nc = N[c[0]][c[1]];
+        var s = fx * (na[0] + nb[0] + nc[0]) + fy * (na[1] + nb[1] + nc[1]) + fz * (na[2] + nb[2] + nc[2]);
+        if (s < 0) { var t = b; b = c; c = t; }
+        push(a[0], a[1]); push(b[0], b[1]); push(c[0], c[1]);
+      }
+      for (j = 0; j < nv; j++) for (i = 0; i < nu; i++) { tri([j, i], [j, i + 1], [j + 1, i + 1]); tri([j, i], [j + 1, i + 1], [j + 1, i]); }
+      return new Float32Array(out);
+    }
+    function sp(c, e) { return (c < 0 ? -1 : 1) * Math.pow(Math.abs(c), e); }
+    // superellipsoid: e = 1 sphere, e -> 0 cube with rounded edges
+    function superEllipsoid(e, nu, nv) {
+      return surface(function (u, v) {
+        var th = u * Math.PI * 2, ph = v * Math.PI - Math.PI / 2;
+        return [sp(Math.cos(ph), e) * sp(Math.cos(th), e), sp(Math.sin(ph), e), sp(Math.cos(ph), e) * sp(Math.sin(th), e)];
+      }, nu, nv);
+    }
+    function lump(seed, amt) {
+      return surface(function (u, v) {
+        var th = u * Math.PI * 2, ph = v * Math.PI - Math.PI / 2;
+        var d = [Math.cos(ph) * Math.cos(th), Math.sin(ph), Math.cos(ph) * Math.sin(th)];
+        var r = 1 + (vnoise(d[0] * 2.2 + seed, d[1] * 2.2, d[2] * 2.2) - 0.5) * amt + (vnoise(d[0] * 5 + seed, d[1] * 5, d[2] * 5) - 0.5) * amt * 0.4;
+        return [d[0] * r, d[1] * r, d[2] * r];
+      }, 14, 10);
+    }
+    // capped cylinder along y from -1 to 1, radius 1
+    function cylinder(seg, r1) {
+      var out = [], top = r1 === undefined ? 1 : r1;
+      for (var i = 0; i < seg; i++) {
+        var a0 = i / seg * Math.PI * 2, a1 = (i + 1) / seg * Math.PI * 2;
+        var c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+        var slope = (1 - top) / 2, nl = Math.hypot(1, slope);
+        var n0 = [c0 / nl, slope / nl, s0 / nl], n1 = [c1 / nl, slope / nl, s1 / nl];
+        var u0 = i / seg, u1 = (i + 1) / seg;
+        // side (CCW from outside)
+        out.push(c0, -1, s0, n0[0], n0[1], n0[2], u0, 0, c1 * top, 1, s1 * top, n1[0], n1[1], n1[2], u1, 1, c1, -1, s1, n1[0], n1[1], n1[2], u1, 0);
+        out.push(c0, -1, s0, n0[0], n0[1], n0[2], u0, 0, c0 * top, 1, s0 * top, n0[0], n0[1], n0[2], u0, 1, c1 * top, 1, s1 * top, n1[0], n1[1], n1[2], u1, 1);
+        // caps
+        out.push(0, 1, 0, 0, 1, 0, 0.5, 0.5, c1 * top, 1, s1 * top, 0, 1, 0, 0.5 + c1 * 0.5, 0.5 + s1 * 0.5, c0 * top, 1, s0 * top, 0, 1, 0, 0.5 + c0 * 0.5, 0.5 + s0 * 0.5);
+        out.push(0, -1, 0, 0, -1, 0, 0.5, 0.5, c0, -1, s0, 0, -1, 0, 0.5 + c0 * 0.5, 0.5 + s0 * 0.5, c1, -1, s1, 0, -1, 0, 0.5 + c1 * 0.5, 0.5 + s1 * 0.5);
+      }
+      // make winding consistent with normals
+      for (var k = 0; k < out.length; k += 24) {
+        var ax = out[k], ay = out[k + 1], az = out[k + 2], bx = out[k + 8], by = out[k + 9], bz = out[k + 10], cx = out[k + 16], cy = out[k + 17], cz = out[k + 18];
+        var fx = (by - ay) * (cz - az) - (bz - az) * (cy - ay), fy = (bz - az) * (cx - ax) - (bx - ax) * (cz - az), fz = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+        if (fx * out[k + 3] + fy * out[k + 4] + fz * out[k + 5] < 0) {
+          for (var q = 0; q < 8; q++) { var t = out[k + 8 + q]; out[k + 8 + q] = out[k + 16 + q]; out[k + 16 + q] = t; }
+        }
+      }
+      return new Float32Array(out);
+    }
+    return {
+      noise: vnoise,
+      SPHERE: superEllipsoid(1, 18, 12),
+      RBOX: superEllipsoid(0.22, 16, 12),
+      SOFTBOX: superEllipsoid(0.45, 16, 12),
+      CYL: cylinder(14),
+      CONE: cylinder(14, 0.55),
+      LUMPS: [lump(1.3, 0.55), lump(7.7, 0.6), lump(13.1, 0.5)]
+    };
+  })();
+
   // Soft glow / shadow sprites for the 2026 style. vertex: pos(3) corner(2) colour(4)
   var FXU = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
   function FxBatch(cap) { this.cap = cap || 512; this.data = new Float32Array(this.cap * 9); this.n = 0; this.buf = null; this.dirty = true; }
@@ -234,6 +355,133 @@
     '}'
   ].join('\n');
 
+  // 2026 (mine): procedural materials picked by tile id, bump-mapped rock, wood grain, metals,
+  // eight point lights plus the miner's headlamp spotlight, warm dusty fog
+  var FS_MINE = [
+    '#ifdef GL_FRAGMENT_PRECISION_HIGH',
+    'precision highp float;',
+    '#else',
+    'precision mediump float;',
+    '#endif',
+    'uniform vec3 uEye; uniform vec2 uFog; uniform float uBright; uniform float uTime; uniform vec3 uFogCol;',
+    'uniform vec3 uLP[8]; uniform vec3 uLC[8]; uniform vec3 uSP; uniform vec3 uSD; uniform vec3 uSC;',
+    'varying vec2 vUV; varying vec4 vCol; varying vec3 vPos; varying vec3 vN;',
+    'float hash(vec3 p){ p = fract(p * 0.3183099 + vec3(0.11, 0.17, 0.13)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }',
+    'float noise(vec3 x){ vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);',
+    '  return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),',
+    '             mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z); }',
+    'float fbm(vec3 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * noise(p); p = p * 2.03 + vec3(1.7, 9.2, 3.1); a *= 0.5; } return s; }',
+    'float fbm3(vec3 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 3; i++) { s += a * noise(p); p = p * 2.07 + vec3(4.1, 1.3, 7.7); a *= 0.5; } return s; }',
+    'bool is(float id, float k){ return abs(id - k) < 0.5; }',
+    'void main(){',
+    '  float id = floor(vUV.x * 8.0) + 8.0 * floor(vUV.y * 8.0);',
+    '  vec2 l = fract(vUV * 8.0);',
+    '  vec3 p = vPos; vec3 N = normalize(vN); vec3 V = normalize(uEye - p);',
+    '  float dist = length(uEye - p);',
+    '  if (vCol.a < 0.999) {',
+    '    float e = min(min(l.x, 1.0 - l.x), min(l.y, 1.0 - l.y));',
+    '    float scan = step(mod(gl_FragCoord.x + gl_FragCoord.y, 3.0), 0.5);',
+    '    if (e > 0.06 && scan < 0.5) discard;',
+    '    gl_FragColor = vec4(vec3(1.0, 0.62, 0.28) * (e <= 0.06 ? 0.85 : 0.12) * uBright, e <= 0.06 ? 0.45 : 0.0); return;',
+    '  }',
+    '  vec3 alb = vec3(0.7); float rough = 0.6; float metal = 0.0; vec3 emi = vec3(0.0); float bump = 0.0; float bs = 4.0; float wrap = 0.0;',
+    '  if (id < 0.5) { alb = vec3(0.8); }',
+    '  else if (id < 2.5 || is(id, 14.0) || is(id, 18.0)) {',  // diggable earth & sandstone
+    '    float n = fbm(p * vec3(1.6, 5.0, 1.6));',
+    '    float strata = sin(p.y * 6.5 + n * 5.0) * 0.5 + 0.5;',
+    '    alb = mix(vec3(0.46, 0.17, 0.07), vec3(0.78, 0.38, 0.16), strata);',
+    '    alb = mix(alb, vec3(0.88, 0.58, 0.30), smoothstep(0.6, 0.85, noise(p * 7.0)) * 0.55);',
+    '    float peb = smoothstep(0.74, 0.8, noise(p * 13.0 + 3.0)); alb = mix(alb, vec3(0.55, 0.50, 0.45), peb * 0.75);',
+    '    if (N.y > 0.6) alb = mix(alb, vec3(0.42, 0.26, 0.15), 0.45);',
+    '    float e = min(min(l.x, 1.0 - l.x), min(l.y, 1.0 - l.y)) + (noise(p * 18.0) - 0.5) * 0.035;',
+    '    alb *= 1.0 - (1.0 - smoothstep(0.015, 0.07, e)) * 0.7;',
+    '    bump = 1.0; bs = 4.5; rough = 0.85;',
+    '  }',
+    '  else if (is(id, 3.0) || is(id, 4.0) || is(id, 12.0)) {',  // granite bedrock, iron-plated corners
+    '    float n = fbm(p * 2.6);',
+    '    alb = mix(vec3(0.22, 0.23, 0.26), vec3(0.45, 0.46, 0.50), n);',
+    '    float sp = step(0.9, noise(p * 37.0)); alb += sp * 0.18; rough = 0.55 - sp * 0.35;',
+    '    bump = 0.8; bs = 3.5;',
+    '    if (!is(id, 12.0)) {',
+    '      vec2 c = abs(l - 0.5);',
+    '      vec2 bc = l - 0.5; vec2 cc = sign(bc) * 0.39;',
+    '      if (length(bc - cc) < 0.05) { alb = vec3(0.62, 0.62, 0.66); metal = 0.5; rough = 0.25; bump = 0.0; }',
+    '      else if (length(bc - cc) < 0.07) alb *= 0.55;',
+    '      float e2 = min(min(l.x, 1.0 - l.x), min(l.y, 1.0 - l.y)); alb *= 0.65 + 0.35 * smoothstep(0.0, 0.05, e2);',
+    '    } else alb *= 0.7;',
+    '  }',
+    '  else if (is(id, 20.0) || is(id, 33.0)) {',  // cave wall with gold veins
+    '    float n = fbm(p * 1.3);',
+    '    alb = mix(vec3(0.09, 0.07, 0.06), vec3(0.26, 0.21, 0.17), n);',
+    '    float v = abs(noise(p * vec3(1.2, 2.6, 1.2)) - 0.5);',
+    '    float vein = (1.0 - smoothstep(0.006, 0.016, v)) * smoothstep(0.66, 0.78, noise(p * 0.33 + 11.0));',
+    '    alb = mix(alb, vec3(0.95, 0.70, 0.25), vein); metal = vein; rough = mix(0.9, 0.3, vein);',
+    '    emi = vec3(0.16, 0.08, 0.015) * vein * (0.6 + 0.4 * sin(uTime * 1.3 + p.x * 3.0));',
+    '    bump = 1.3; bs = 2.2;',
+    '  }',
+    '  else if (is(id, 30.0) || is(id, 31.0)) {',  // timber, grain follows the beam
+    '    vec3 q = is(id, 30.0) ? p.xzy : p.yzx;',
+    '    float g = sin((q.x + q.y) * 55.0 + noise(vec3(q.x * 9.0, q.y * 9.0, q.z * 1.2)) * 7.0);',
+    '    alb = mix(vec3(0.24, 0.14, 0.07), vec3(0.45, 0.29, 0.15), g * 0.5 + 0.5) * (0.8 + 0.3 * noise(q * vec3(3.0, 3.0, 0.6)));',
+    '    rough = 0.75; bump = 0.3; bs = 12.0;',
+    '  }',
+    '  else if (is(id, 37.0)) {',  // carried wood (pickaxe handle): local grain
+    '    alb = mix(vec3(0.30, 0.18, 0.09), vec3(0.50, 0.32, 0.17), sin(l.x * 40.0 + sin(l.y * 9.0) * 2.0) * 0.5 + 0.5); rough = 0.6;',
+    '  }',
+    '  else if (is(id, 32.0) || is(id, 6.0)) {',  // iron with rust
+    '    float r = smoothstep(0.45, 0.75, fbm3(p * 7.0));',
+    '    alb = mix(vec3(0.30, 0.30, 0.32), vec3(0.40, 0.19, 0.09), r); metal = 1.0 - r * 0.8; rough = mix(0.3, 0.85, r);',
+    '  }',
+    '  else if (is(id, 7.0) || is(id, 15.0)) {',  // native gold
+    '    alb = vec3(1.0, 0.74, 0.26); metal = 1.0; rough = 0.22; emi = vec3(0.16, 0.09, 0.01); bump = 0.4; bs = 9.0;',
+    '  }',
+    '  else if (is(id, 13.0) || is(id, 35.0)) {',  // lantern glass / exit light
+    '    alb = vec3(1.0, 0.8, 0.5); emi = vec3(1.0, 0.62, 0.28) * (is(id, 13.0) ? 2.2 : 1.5) * (0.92 + 0.08 * sin(uTime * 17.0 + p.x * 5.0));',
+    '  }',
+    '  else if (is(id, 19.0)) { alb = vCol.rgb; emi = vCol.rgb * 1.5; }',
+    '  else if (is(id, 23.0)) { alb = vec3(0.84, 0.58, 0.43); rough = 0.55; wrap = 0.5; }',  // skin
+    '  else if (is(id, 24.0)) { alb = vec3(0.16, 0.25, 0.40) * (0.92 + 0.16 * sin(l.x * 160.0) * sin(l.y * 160.0)); rough = 0.85; }',  // denim
+    '  else if (is(id, 25.0)) { float a = step(0.5, fract(l.x * 5.0)), b = step(0.5, fract(l.y * 5.0));',  // flannel check
+    '    alb = mix(vec3(0.62, 0.10, 0.07), vec3(0.16, 0.04, 0.04), (a + b) * 0.5) + (a * b) * vec3(0.05); rough = 0.9; }',
+    '  else if (is(id, 26.0)) { alb = vec3(0.30, 0.18, 0.10); rough = 0.55; }',  // leather
+    '  else if (is(id, 27.0)) { alb = vec3(0.95, 0.66, 0.06); rough = 0.22; }',  // hard hat
+    '  else if (is(id, 28.0)) { alb = vec3(0.30, 0.33, 0.38) * (1.0 - 0.5 * step(fract(l.y * 3.0), 0.05)); metal = 0.55; rough = 0.32; }',  // robot paint
+    '  else if (is(id, 29.0)) { alb = vec3(0.78, 0.80, 0.84); metal = 1.0; rough = 0.14; }',  // chrome
+    '  else if (is(id, 34.0)) { alb = vec3(0.035); rough = 0.45; }',
+    '  else if (is(id, 36.0)) { float s = step(0.5, fract((l.x + l.y) * 4.0)); alb = mix(vec3(0.05), vec3(0.95, 0.66, 0.05), s); rough = 0.4; }',
+    '  else { alb = vec3(0.6); }',
+    '  if (!is(id, 19.0)) alb *= vCol.rgb;',
+    '  if (bump > 0.0) {',
+    '    vec3 q = p * bs; float e = 0.015; float h0 = fbm3(q);',
+    '    vec3 g = vec3(fbm3(q + vec3(e * bs, 0.0, 0.0)) - h0, fbm3(q + vec3(0.0, e * bs, 0.0)) - h0, fbm3(q + vec3(0.0, 0.0, e * bs)) - h0) / e;',
+    '    N = normalize(N - bump * 0.05 * (g - dot(g, N) * N));',
+    '  }',
+    '  vec3 diff = alb * (1.0 - metal); vec3 F0 = mix(vec3(0.04), alb, metal);',
+    '  float shin = exp2(11.0 * (1.0 - rough) + 1.0); float sn = (shin + 8.0) / 25.0;',
+    '  vec3 col = diff * mix(vec3(0.07, 0.055, 0.045), vec3(0.13, 0.13, 0.15), N.y * 0.5 + 0.5);',
+    '  { vec3 L = normalize(vec3(-0.35, 0.65, 0.68)); vec3 H = normalize(L + V);',
+    '    col += (diff * max(dot(N, L), 0.0) + F0 * pow(max(dot(N, H), 0.0), shin) * sn * 0.5) * vec3(0.42, 0.38, 0.33); }',
+    '  for (int i = 0; i < 8; i++) {',
+    '    vec3 L = uLP[i] - p; float d2 = dot(L, L); L *= inversesqrt(d2);',
+    '    float att = 1.0 / (1.0 + d2 * 0.14);',
+    '    float ndl = max((dot(N, L) + wrap) / (1.0 + wrap), 0.0);',
+    '    vec3 H = normalize(L + V);',
+    '    col += (diff * ndl + F0 * pow(max(dot(N, H), 0.0), shin) * sn * step(0.0, dot(N, L))) * uLC[i] * att;',
+    '  }',
+    '  { vec3 L = uSP - p; float d = length(L); L /= d;',
+    '    float cone = smoothstep(0.80, 0.97, dot(-L, uSD)); float att = cone / (1.0 + d * d * 0.06);',
+    '    float ndl = max((dot(N, L) + wrap) / (1.0 + wrap), 0.0); vec3 H = normalize(L + V);',
+    '    col += (diff * ndl + F0 * pow(max(dot(N, H), 0.0), shin) * sn * step(0.0, dot(N, L))) * uSC * att; }',
+    '  vec3 R = reflect(-V, N);',
+    '  col += F0 * mix(vec3(0.02, 0.015, 0.012), vec3(0.32, 0.22, 0.12), clamp(R.y * 0.5 + 0.5, 0.0, 1.0)) * (1.0 - rough) * 0.9;',
+    '  col += emi;',
+    '  float bloom = clamp(dot(emi, vec3(0.6)) + max(dot(col - emi, vec3(0.33)) - 0.8, 0.0), 0.0, 1.0);',
+    '  float f = smoothstep(uFog.x, uFog.y, dist);',
+    '  col = mix(col * uBright, uFogCol * uBright, f);',
+    '  gl_FragColor = vec4(col, bloom * (1.0 - f) * uBright);',
+    '}'
+  ].join('\n');
+
   // fullscreen-triangle vertex shader shared by the sky and post passes
   var VS_FULL = 'attribute vec2 aPos; varying vec2 vUV; void main(){ vUV = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }';
   // star field + nebula sky, looked up by view direction so it turns with the camera
@@ -285,7 +533,7 @@
   // composite: FXAA-style edge smoothing, bloom, filmic curve, colour grade, vignette, dither
   var FS_COMP = [
     'precision mediump float; uniform sampler2D uScene; uniform sampler2D uBloom; uniform sampler2D uBloom2;',
-    'uniform vec2 uPx; uniform float uTime; varying vec2 vUV;',
+    'uniform vec2 uPx; uniform float uTime; uniform float uMode; varying vec2 vUV;',
     'float lu(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }',
     'vec3 fxaa(){',
     '  vec3 cM = texture2D(uScene, vUV).rgb;',
@@ -303,11 +551,24 @@
     '  float lB = lu(B); return (lB < lMin || lB > lMax) ? A : B; }',
     'void main(){',
     '  vec3 c = fxaa();',
-    '  c += texture2D(uBloom, vUV).rgb * 1.25 + texture2D(uBloom2, vUV).rgb * 0.9;',
-    '  c = c * 1.08; c = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14);',
-    '  float l = lu(c); c = mix(c, c * vec3(0.92, 1.0, 1.12), smoothstep(0.5, 0.0, l) * 0.5); c = mix(vec3(l), c, 1.12);',
-    '  vec2 q = vUV - 0.5; c *= 1.0 - dot(q, q) * 0.75;',
-    '  c += (fract(sin(dot(gl_FragCoord.xy + uTime, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;',
+    '  vec2 q = vUV - 0.5;',
+    '  float gr = fract(sin(dot(gl_FragCoord.xy + uTime, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;',
+    '  if (uMode < 0.5) {',
+    '    c += texture2D(uBloom, vUV).rgb * 1.25 + texture2D(uBloom2, vUV).rgb * 0.9;',
+    '    c = c * 1.08; c = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14);',
+    '    float l = lu(c); c = mix(c, c * vec3(0.92, 1.0, 1.12), smoothstep(0.5, 0.0, l) * 0.5); c = mix(vec3(l), c, 1.12);',
+    '    c *= 1.0 - dot(q, q) * 0.75;',
+    '    c += gr / 255.0;',
+    '  } else {',
+    // cinematic mine grade: exposure, ACES, warm highlights / cool shadows, heavier vignette, film grain
+    '    c += texture2D(uBloom, vUV).rgb * 0.9 + texture2D(uBloom2, vUV).rgb * 1.1;',
+    '    c *= 1.35; c = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14);',
+    '    float l = lu(c);',
+    '    c = mix(c * vec3(0.90, 0.98, 1.10), c * vec3(1.06, 0.99, 0.90), smoothstep(0.05, 0.6, l));',
+    '    c = mix(vec3(l), c, 1.08);',
+    '    c *= 1.0 - pow(dot(q, q) * 1.6, 1.4);',
+    '    c += gr * 0.022 * (1.0 - l * 0.6);',
+    '  }',
     '  gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);',
     '}'
   ].join('\n');
@@ -342,7 +603,8 @@
       this.pFx = prog(VS_FX, FS_FX, ['aPos', 'aUV', 'aCol'], ['uVP', 'uBright']);
       this.pBright = prog(VS_FULL, FS_BRIGHT, ['aPos'], ['uSrc', 'uPx']);
       this.pBlur = prog(VS_FULL, FS_BLUR, ['aPos'], ['uSrc', 'uDir']);
-      this.pComp = prog(VS_FULL, FS_COMP, ['aPos'], ['uScene', 'uBloom', 'uBloom2', 'uPx', 'uTime']);
+      this.pComp = prog(VS_FULL, FS_COMP, ['aPos'], ['uScene', 'uBloom', 'uBloom2', 'uPx', 'uTime', 'uMode']);
+      this.pMine = prog(VS_MODERN, FS_MINE, MESH_A, ['uVP', 'uFog', 'uBright', 'uEye', 'uTime', 'uFogCol', 'uLP', 'uLC', 'uSP', 'uSD', 'uSC']);
     } catch (e) { this.modernOK = false; if (root.console) console.warn('2026 style unavailable:', e); }
 
     function texFrom(img, smooth) {
@@ -374,8 +636,17 @@
     this.eye = [0, 0, 10];
     this.time = 0;
     this.fogCol = [0.035, 0.05, 0.10];
+    this.mine = false;
+    this.spot = null;
+    this.mineFog = [0.022, 0.016, 0.013];
   }
 
+  // mode: 'classic' (1983), 'y2k' or 'mine' (2026). Returns the mode actually in use.
+  Renderer.prototype.setMode = function (mode) {
+    var on = this.setModern(mode !== 'classic');
+    this.mine = on && mode === 'mine';
+    return !on ? 'classic' : this.mine ? 'mine' : 'y2k';
+  };
   Renderer.prototype.setModern = function (on) {
     on = !!on && this.modernOK;
     if (on && !this.texM) {
@@ -464,6 +735,29 @@
     this._targets();
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb.f);
     gl.viewport(0, 0, this.fb.w, this.fb.h);
+    if (this.mine) {
+      var fc = this.mineFog;
+      gl.clearColor(fc[0] * this.bright, fc[1] * this.bright, fc[2] * this.bright, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      P = this.pMine;
+      gl.useProgram(P.p);
+      gl.uniformMatrix4fv(P.u.uVP, false, vp);
+      gl.uniform2f(P.u.uFog, this.fog[0], this.fog[1] * 1.2);
+      gl.uniform1f(P.u.uBright, this.bright);
+      gl.uniform1f(P.u.uTime, this.time);
+      gl.uniform3fv(P.u.uEye, this.eye);
+      gl.uniform3fv(P.u.uFogCol, fc);
+      var mp = new Float32Array(24), mc = new Float32Array(24);
+      for (var j = 0; j < 8; j++) {
+        var ML = this.lights[j];
+        if (ML) { mp.set(ML.p, j * 3); mc.set(ML.c, j * 3); } else mp.set([0, -999, 0], j * 3);
+      }
+      gl.uniform3fv(P.u.uLP, mp); gl.uniform3fv(P.u.uLC, mc);
+      var S = this.spot || { p: [0, -999, 0], d: [0, 1, 0], c: [0, 0, 0] };
+      gl.uniform3fv(P.u.uSP, S.p); gl.uniform3fv(P.u.uSD, S.d); gl.uniform3fv(P.u.uSC, S.c);
+      this.cur = P;
+      return;
+    }
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     // sky
@@ -527,6 +821,7 @@
     gl.enableVertexAttribArray(P.a.aCol); gl.vertexAttribPointer(P.a.aCol, 4, gl.FLOAT, false, 36, 20);
     gl.enable(gl.BLEND); gl.depthMask(false); gl.disable(gl.CULL_FACE);
     if (mode === 'shade') gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
+    else if (mode === 'alpha') gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     else gl.blendFunc(gl.ONE, gl.ONE);
     gl.drawArrays(gl.TRIANGLES, 0, fx.n);
     gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.CULL_FACE);
@@ -554,7 +849,7 @@
     pass(this.pBlur, b3, function (u) { src(b4.t, 0, u.uSrc); gl.uniform2f(u.uDir, 0, 1.5 / b3.h); });
     pass(this.pComp, null, function (u) {
       src(fb.t, 0, u.uScene); src(b1.t, 1, u.uBloom); src(b3.t, 2, u.uBloom2);
-      gl.uniform2f(u.uPx, 1 / fb.w, 1 / fb.h); gl.uniform1f(u.uTime, self.time % 100);
+      gl.uniform2f(u.uPx, 1 / fb.w, 1 / fb.h); gl.uniform1f(u.uTime, self.time % 100); gl.uniform1f(u.uMode, self.mine ? 1 : 0);
     });
     gl.activeTexture(gl.TEXTURE0);
     gl.enable(gl.DEPTH_TEST);
@@ -563,5 +858,6 @@
   root.M4 = M4;
   root.Batch = Batch;
   root.FxBatch = FxBatch;
+  root.Mesh = Mesh;
   root.Renderer = Renderer;
 })(this);

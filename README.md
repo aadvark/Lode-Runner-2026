@@ -1,15 +1,23 @@
 # BULLION RUN 3D
 
 An original 3D puzzle-platformer in the tradition of the classic 1983 dig-and-run games, played
-from an over-the-shoulder camera. It has two visual styles you can switch between at any time:
+from an over-the-shoulder camera. It has three visual styles, a tribute to how computer graphics
+change every couple of decades, and you can switch between them at any time:
 
-- **1983 style** (classic): an early MS-DOS look with chunky pixels, a bold 16-colour palette, flat shading
+- **1983** (classic): an early MS-DOS look with chunky pixels, a bold 16-colour palette, flat shading
   and a 5x7 bitmap font.
-- **2026 style** (modern): full-resolution, per-pixel lighting with glowing materials, a star-field
-  sky, soft contact shadows, bloom, anti-aliasing, film-style colour grading and a clean modern UI.
+- **Y2K** (millennium): turn-of-the-century "future" graphics with neon glowing materials, a star-field
+  sky, bloom and a chrome-and-glow canvas UI.
+- **2026** (modern): a sleek 3D underground mine. Your runner is a miner in a hard hat with a headlamp,
+  flannel shirt and pickaxe; the sentinels are hovering robots with scanning red eyes. The vault is
+  carved from rough, displaced rock with timber supports, wooden ladders, iron pipes and flickering
+  lanterns, rendered with procedural materials, bump mapping, a real headlamp spotlight, several
+  point lights, drifting dust, bloom and a cinematic colour grade. Menus and the HUD are a modern
+  frosted-glass interface with icons, toggle switches and level cards with mini-maps.
 
-Press **G** (or use the STYLE entry on the title screen, the pause menu or Options, or the `'83/'26`
-touch button) to switch. Your choice is saved. Gameplay, levels and sound are identical in both styles.
+Press **G** (or use the Style control on the title screen, the pause menu or Options, or the style
+touch button) to cycle 1983 → Y2K → 2026. Your choice is saved. Gameplay, levels and sound are
+identical in all three.
 
 **To play:** open `index.html` in any modern browser (Chrome, Firefox, Edge or Safari).
 There is nothing to install, no build step and no internet connection needed. Everything (code,
@@ -45,7 +53,7 @@ Scoring: gold 250, trapping a sentinel 75, crushing one 75, clearing a vault 150
 | V | Reset the camera |
 | Esc or P | Pause menu |
 | M | Sound on/off |
-| G | Switch between the 1983 and 2026 styles |
+| G | Cycle the visual style: 1983, Y2K, 2026 |
 | `` ` `` (backquote) | Type a cheat code |
 
 **Mouse:** drag to turn the camera, left click digs left, right click digs right.
@@ -100,15 +108,18 @@ The tools need Node.js but the game does not.
 
 ```
 index.html        page shell (open this)
-css/style.css     layout, pixelated scaling, touch buttons (both styles)
+css/style.css     layout, pixelated scaling, touch buttons, 2026 glass interface
 js/core.js        game rules, physics, holes, sentinel AI (no browser APIs: also runs in Node)
 js/levels.js      the 20 level maps
-js/textures.js    procedural textures: 16x16 pixel art (1983) and 64x64 smooth + glow maps (2026)
-js/renderer.js    WebGL renderer: 1983 flat-shaded pipeline and 2026 lit pipeline with bloom
+js/textures.js    procedural textures: 16x16 pixel art (1983) and 64x64 smooth + glow maps (Y2K)
+js/renderer.js    WebGL renderer: 1983 flat-shaded, Y2K lit + bloom, 2026 procedural mine materials
+                  with spot/point lights, bloom and cinematic grade; smooth mesh primitives
 js/world.js       builds the 3D scene: vault blocks, characters, gold, effects, lights, glows
 js/audio.js       PC-speaker style square-wave sound effects (WebAudio)
-js/font.js        5x7 bitmap font (1983) and system-typeface text (2026)
+js/font.js        5x7 bitmap font (1983) and system-typeface text (Y2K)
 js/input.js       keyboard, mouse and touch input
+js/mine.js        2026 style: rock, cave walls, timber, lanterns, miner and robot models, lighting
+js/ui2026.js      2026 style: HTML/CSS menus, HUD, level cards and toasts
 js/main.js        screens, menus, camera system, HUD, cheats, saving, main loop
 tools/            level verifier, solver bot and tests (Node.js)
 ```
