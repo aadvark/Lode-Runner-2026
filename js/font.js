@@ -1,4 +1,4 @@
-/* 5x7 bitmap font drawn pixel-by-pixel onto the low-resolution UI canvas. */
+/* Text for the UI canvas: a 5x7 bitmap font (1983 style) or a smooth system typeface (2026 style). */
 (function (root) {
   'use strict';
   var G = {
@@ -38,10 +38,10 @@
   };
   var CW = 6, CH = 8;
 
-  function draw(ctx, str, x, y, color, scale, shadow) {
+  function drawBitmap(ctx, str, x, y, color, scale, shadow) {
     scale = scale || 1;
     str = String(str).toUpperCase();
-    if (shadow) draw(ctx, str, x + scale, y + scale, shadow, scale, null);
+    if (shadow && typeof shadow === 'string') drawBitmap(ctx, str, x + scale, y + scale, shadow, scale, null);
     ctx.fillStyle = color || '#FFF';
     var cx = x;
     for (var i = 0; i < str.length; i++) {
@@ -52,8 +52,39 @@
       cx += CW * scale;
     }
   }
-  function width(str, scale) { return String(str).length * CW * (scale || 1) - (scale || 1); }
-  function center(ctx, str, cx, y, color, scale, shadow) { draw(ctx, str, Math.round(cx - width(str, scale) / 2), y, color, scale, shadow); }
 
-  root.Font = { draw: draw, width: width, center: center, CW: CW, CH: CH };
+  // ---- 2026 style: smooth system typeface, same layout box as the 5x7 glyphs (7 units tall)
+  var modern = false, MAP = {};
+  var FAMILY = "'Segoe UI Variable Display', 'Segoe UI', 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Roboto, Ubuntu, Arial, sans-serif";
+  var mctx = null;
+  function fontFor(scale) { return (scale >= 2 ? '800 ' : '600 ') + (9.6 * scale).toFixed(2) + 'px ' + FAMILY; }
+  function prep(str) { return String(str).toUpperCase().replace(/\}/g, '\u203A').replace(/`/g, '\u2018'); }
+  function spacing(ctx, scale) { if ('letterSpacing' in ctx) ctx.letterSpacing = (0.55 * scale).toFixed(2) + 'px'; }
+  function drawModern(ctx, str, x, y, color, scale, shadow) {
+    scale = scale || 1;
+    str = prep(str);
+    ctx.save();
+    ctx.font = fontFor(scale); spacing(ctx, scale);
+    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+    var col = typeof color === 'string' ? (MAP[color.toUpperCase()] || color) : (color || '#EAF2FF');
+    if (shadow && typeof shadow === 'object') { ctx.shadowColor = shadow.color; ctx.shadowBlur = shadow.blur; }
+    else { ctx.shadowColor = shadow ? 'rgba(0,0,0,0.85)' : 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 2.5 * scale; ctx.shadowOffsetY = 0.6 * scale; }
+    ctx.fillStyle = col;
+    ctx.fillText(str, x, y + 7 * scale);
+    ctx.restore();
+  }
+  function widthModern(str, scale) {
+    scale = scale || 1;
+    if (!mctx) mctx = document.createElement('canvas').getContext('2d');
+    mctx.font = fontFor(scale); spacing(mctx, scale);
+    return mctx.measureText(prep(str)).width - 0.55 * scale;
+  }
+
+  function draw(ctx, str, x, y, color, scale, shadow) { (modern ? drawModern : drawBitmap)(ctx, str, x, y, color, scale, shadow); }
+  function width(str, scale) { return modern ? widthModern(str, scale) : String(str).length * CW * (scale || 1) - (scale || 1); }
+  function center(ctx, str, cx, y, color, scale, shadow) { draw(ctx, str, modern ? cx - width(str, scale) / 2 : Math.round(cx - width(str, scale) / 2), y, color, scale, shadow); }
+  function setModern(on, map) { modern = !!on; if (map) MAP = map; }
+  function col(c) { return modern && typeof c === 'string' ? (MAP[c.toUpperCase()] || c) : c; }
+
+  root.Font = { draw: draw, width: width, center: center, setModern: setModern, col: col, isModern: function () { return modern; }, CW: CW, CH: CH };
 })(this);

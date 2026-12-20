@@ -4,12 +4,23 @@
   var W = Core.W, H = Core.H, T = Core.T, HS = Core.HS, TL = Tex.TILE;
 
   function hex(c) { return [parseInt(c.substr(1, 2), 16) / 255, parseInt(c.substr(3, 2), 16) / 255, parseInt(c.substr(5, 2), 16) / 255]; }
-  var COL = {
+  var CLASSIC = {
     white: [1, 1, 1], brick: [1, 1, 1], solid: [0.95, 0.95, 1], ladder: [1, 1, 1], bar: [1, 1, 1], frame: [0.75, 0.75, 1],
     pSuit: hex('#55FF55'), pDark: hex('#00AA00'), pLegs: hex('#5555FF'), pHead: [1, 1, 1],
     gRobe: hex('#FF55FF'), gDark: hex('#AA00AA'), gLegs: hex('#AA00AA'),
-    gold: [1, 1, 1], beacon: [1, 1, 1], red: hex('#FF5555'), yellow: hex('#FFFF55')
+    gold: [1, 1, 1], beacon: [1, 1, 1], red: hex('#FF5555'), yellow: hex('#FFFF55'),
+    dig: hex('#FF7722'), regen: hex('#AA0000'), antenna: hex('#FF5555')
   };
+  var MODERN = {
+    white: [1, 1, 1], brick: [1, 1, 1], solid: [1, 1, 1], ladder: [1, 1, 1], bar: [1, 1, 1], frame: [1, 1, 1],
+    pSuit: hex('#3CFFE0'), pDark: [1, 1, 1], pLegs: [0.78, 0.83, 0.9], pHead: [1, 1, 1],
+    gRobe: hex('#FF2E4A'), gDark: [1, 1, 1], gLegs: [0.9, 0.9, 1],
+    gold: [1, 1, 1], beacon: [1, 1, 1], red: hex('#FF2E4A'), yellow: hex('#FFD35C'),
+    dig: hex('#FF7A2A'), regen: hex('#FF4A1A'), antenna: hex('#FF2E4A')
+  };
+  var COL = {};
+  function useCol(src) { for (var k in src) COL[k] = src[k]; }
+  useCol(CLASSIC);
 
   function wx(e) { return e.cx + e.ox; }
   function wy(e) { return (H - 1) - (e.cy + e.oy); }
@@ -22,7 +33,17 @@
     this.particles = [];
     this.revealT = 0;
     this.time = 0;
+    this.modern = false;
+    this.glow = new FxBatch(512);
+    this.shade = new FxBatch(256);
+    this.lights = [];
   }
+
+  World.prototype.setModern = function (on) {
+    this.modern = !!on;
+    useCol(on ? MODERN : CLASSIC);
+    this.version = -1;
+  };
 
   World.prototype.opaqueAt = function (g, x, y, occ) {
     if (x < 0 || x >= W || y >= H) return true;
@@ -64,6 +85,10 @@
       b.box(W, H - 1 - yy, 0, 0.5, 0.5, 0.5, TL.FRAME, COL.frame, 1, 0);
     }
     for (var xx = 0; xx < W; xx++) b.box(xx, -1, 0, 0.5, 0.5, 0.5, TL.FRAME, COL.frame, 1, 16);
+    // 2026: a lit back wall behind the vault (front face only, so it never blocks a rotated camera)
+    if (this.modern) {
+      for (var wy0 = -1; wy0 < H; wy0++) for (var wx0 = -1; wx0 <= W; wx0++) b.box(wx0, H - 1 - wy0, -0.6, 0.5, 0.5, 0.05, TL.WALL, [1, 1, 1], 1, 62);
+    }
   };
 
   World.prototype.ladder = function (b, X, Y, a, top) {
@@ -171,14 +196,24 @@
     // head
     part(b, base, 0, 0.83, 0, 0, 0, 0, 0, 0, 0.14, 0.13, 0.13, headTiles, [1, 1, 1], a);
     if (!isP) { // sentinel antenna
-      part(b, base, 0, 1.0, 0, 0, 0, 0, 0, 0, 0.025, 0.05, 0.025, TL.WHITE, COL.red, a);
+      part(b, base, 0, 1.0, 0, 0, 0, 0, 0, 0, 0.025, 0.05, 0.025, TL.SPARK, COL.antenna, a);
     }
     // arms
-    part(b, base, -0.235, 0.68, 0, armL, -spread * 0.6, 0, -0.15, 0, 0.06, 0.16, 0.06, TL.WHITE, dark, a);
-    part(b, base, 0.235, 0.68, 0, armR, spread * 0.6, 0, -0.15, 0, 0.06, 0.16, 0.06, TL.WHITE, dark, a);
+    var limb = isP ? TL.LIMB_P : TL.LIMB_G;
+    part(b, base, -0.235, 0.68, 0, armL, -spread * 0.6, 0, -0.15, 0, 0.06, 0.16, 0.06, limb, dark, a);
+    part(b, base, 0.235, 0.68, 0, armR, spread * 0.6, 0, -0.15, 0, 0.06, 0.16, 0.06, limb, dark, a);
     // legs
-    part(b, base, -0.085, 0.34, 0, legL, -spread * 0.3, 0, -0.17, 0, 0.075, 0.17, 0.08, TL.WHITE, legs, a);
-    part(b, base, 0.085, 0.34, 0, legR, spread * 0.3, 0, -0.17, 0, 0.075, 0.17, 0.08, TL.WHITE, legs, a);
+    part(b, base, -0.085, 0.34, 0, legL, -spread * 0.3, 0, -0.17, 0, 0.075, 0.17, 0.08, limb, legs, a);
+    part(b, base, 0.085, 0.34, 0, legR, spread * 0.3, 0, -0.17, 0, 0.075, 0.17, 0.08, limb, legs, a);
+    if (this.modern && act !== 'dead') {
+      if (isP) { // backpack with a status light
+        part(b, base, 0, 0.56, -0.15, 0, 0, 0, 0, 0, 0.12, 0.13, 0.05, TL.LIMB_P, [0.85, 0.9, 1], a);
+        part(b, base, 0, 0.6, -0.205, 0, 0, 0, 0, 0, 0.03, 0.05, 0.01, TL.SPARK, COL.pSuit, a);
+      } else { // shoulder plates
+        part(b, base, -0.235, 0.8, 0, 0, -0.25, 0, 0, 0, 0.08, 0.04, 0.08, TL.LIMB_G, [1, 1, 1], a);
+        part(b, base, 0.235, 0.8, 0, 0, 0.25, 0, 0, 0, 0.08, 0.04, 0.08, TL.LIMB_G, [1, 1, 1], a);
+      }
+    }
     if (e.gold) part(b, base, 0, 1.1, 0, 0, 0, 0, 0, 0, 0.14, 0.08, 0.1, [TL.GOLD, TL.GOLD_TOP, TL.GOLD], COL.gold, a);
   };
 
@@ -239,16 +274,85 @@
     // particles
     for (var pi = 0; pi < this.particles.length; pi++) {
       var pp = this.particles[pi];
-      b.box(pp.x, pp.y, pp.z, pp.size, pp.size, pp.size, TL.WHITE, pp.col, 1);
+      b.box(pp.x, pp.y, pp.z, pp.size, pp.size, pp.size, TL.SPARK, pp.col, 1);
     }
+    if (this.modern) this.drawFx(g, opts);
+  };
+
+  // ------------------------------------------------------------------ 2026 extras: glows, contact shadows, lights
+  World.prototype.floorBelow = function (g, x, r) {
+    for (var y = Math.max(0, r); y < H; y++) {
+      var t = g.tiles[y * W + x];
+      if ((t === T.BRICK || t === T.TRAP || t === T.SOLID) && g.holeState[y * W + x] === HS.NONE) return (H - 1 - y) + 0.5;
+    }
+    return -0.5;
+  };
+  World.prototype.shadowFor = function (g, X, feetY, size, k) {
+    var x = Math.max(0, Math.min(W - 1, Math.round(X)));
+    var r = Math.floor((H - 1) - feetY + 0.02) + 1;
+    var top = this.floorBelow(g, x, r), d = feetY - top;
+    if (d < -0.05 || d > 4) return;
+    var a = (k || 0.6) * (1 - d / 4);
+    this.shade.flat(X, top + 0.012, 0.02, size * (1 + d * 0.25), size * 0.75 * (1 + d * 0.25), [0, 0, 0, a]);
+  };
+  World.prototype.drawFx = function (g, opts) {
+    var gl = this.glow, sh = this.shade, t = this.time, R = opts.camR || [1, 0, 0], U = opts.camU || [0, 1, 0];
+    gl.reset(); sh.reset();
+    var lights = [], cands = [];
+    for (var i = 0; i < W * H; i++) {
+      if (!g.goldMap[i]) continue;
+      var x = i % W, Y = H - 1 - ((i / W) | 0);
+      var gy = Y - 0.3 + Math.sin(t * 3 + x) * 0.05;
+      gl.sprite(x, gy, 0.1, 0.7, [1, 0.62, 0.15, 0.45], R, U);
+      this.shadowFor(g, x, Y - 0.42, 0.3, 0.5);
+      cands.push({ p: [x, gy + 0.1, 0.7], c: [0.9, 0.55, 0.15], k: 0.75 });
+    }
+    for (var h = 0; h < g.holes.length; h++) {
+      var ho = g.holes[h];
+      if (ho.state === HS.OPEN) gl.sprite(ho.x, H - 1 - ho.y - 0.45, 0.2, 0.45, [1, 0.35, 0.08, 0.35], R, U);
+    }
+    if (g.exitOpen) {
+      for (var ex = 0; ex < W; ex++) {
+        if (!g.isLadder(ex, 0)) continue;
+        var by = H - 1 + 1.25 + Math.sin(t * 4) * 0.1;
+        gl.sprite(ex, by, -0.28, 1.3, [1, 0.85, 0.4, 0.6 + Math.sin(t * 6) * 0.15], R, U);
+        cands.push({ p: [ex, by, 0.6], c: [1, 0.85, 0.45], k: 1.6 });
+      }
+    }
+    for (var k = 0; k < g.guards.length; k++) {
+      var ge = g.guards[k];
+      if (!ge.alive || ge.spawnT > 0) continue;
+      var gx = wx(ge), gfeet = wy(ge) - 0.5;
+      gl.sprite(gx, gfeet + 0.84, 0.2, 0.42, [1, 0.1, 0.18, 0.4], R, U);
+      this.shadowFor(g, gx, gfeet, 0.3);
+    }
+    var pl = g.player, lp;
+    if (!opts.hidePlayer && !(g.state === 'dying' && pl.deadT > 1.0)) {
+      var px = wx(pl), pfeet = wy(pl) - 0.5;
+      this.shadowFor(g, px, pfeet, 0.3);
+      lp = [px, pfeet + 0.9, 1.0];
+      gl.sprite(px, pfeet + 0.6, -0.18, 0.28, [0.2, 1, 0.9, 0.35], R, U);
+    } else lp = opts.focus ? [opts.focus[0], opts.focus[1] + 1, 2.2] : [(W - 1) / 2, H / 2, 3];
+    lights.push({ p: lp, c: [1.15, 0.95, 0.75] });
+    for (var pi = 0; pi < this.particles.length; pi++) {
+      var pp = this.particles[pi];
+      gl.sprite(pp.x, pp.y, pp.z, pp.size * 4, [pp.col[0], pp.col[1], pp.col[2], 0.5 * Math.min(1, pp.life * 2)], R, U);
+    }
+    // nearest light sources to the runner get real light
+    cands.sort(function (a, b) { return Math.hypot(a.p[0] - lp[0], a.p[1] - lp[1]) - Math.hypot(b.p[0] - lp[0], b.p[1] - lp[1]); });
+    for (var c = 0; c < cands.length && lights.length < 4; c++) {
+      var L = cands[c];
+      lights.push({ p: L.p, c: [L.c[0] * L.k, L.c[1] * L.k, L.c[2] * L.k] });
+    }
+    this.lights = lights;
   };
 
   World.prototype.onEvent = function (g, name, data) {
     var p = g.player, X = wx(p), Y = wy(p);
     switch (name) {
       case 'gold': this.burst(X, Y, 14, COL.yellow, 3, 0.6, 0.05); break;
-      case 'dig': this.burst(data.x, H - 1 - data.y + 0.4, 10, hex('#FF7722'), 2.5, 0.6, 0.06); break;
-      case 'regen': this.burst(data.x, H - 1 - data.y + 0.5, 6, hex('#AA0000'), 1.5, 0.4, 0.05); break;
+      case 'dig': this.burst(data.x, H - 1 - data.y + 0.4, 10, COL.dig, 2.5, 0.6, 0.06); break;
+      case 'regen': this.burst(data.x, H - 1 - data.y + 0.5, 6, COL.regen, 1.5, 0.4, 0.05); break;
       case 'guardDie': if (data) this.burst(wx(data), wy(data), 16, COL.gRobe, 3, 0.8, 0.06); break;
       case 'death': this.burst(X, Y, 30, COL.pSuit, 4, 1.2, 0.07); break;
       case 'reveal':

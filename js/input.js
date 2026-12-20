@@ -5,7 +5,7 @@
   var mouse = { dx: 0, dy: 0, wheel: 0, clicks: [], moveX: -1, moveY: -1, moved: false };
   var touch = { left: false, right: false, up: false, down: false, digL: false, digR: false, digLHit: false, digRHit: false };
   var touchUsed = false;
-  var surface = null, uiCanvas = null;
+  var surface = null, uiCanvas = null, uiScale = 1;
   var pointers = {}, pinchDist = 0;
   var listeners = [];
 
@@ -22,7 +22,7 @@
 
   function uiPos(cx, cy) {
     var r = uiCanvas.getBoundingClientRect();
-    return [(cx - r.left) / r.width * uiCanvas.width, (cy - r.top) / r.height * uiCanvas.height];
+    return [(cx - r.left) / r.width * uiCanvas.width / uiScale, (cy - r.top) / r.height * uiCanvas.height / uiScale];
   }
 
   function onPointerDown(e) {
@@ -82,6 +82,7 @@
         if (k === 'digR') touch.digRHit = true;
         if (k === 'pause') hits.__pause = true;
         if (k === 'cam') hits.__cam = true;
+        if (k === 'style') hits.__style = true;
         if (k === 'rotL') touch.rotL = true;
         if (k === 'rotR') touch.rotR = true;
         try { el.setPointerCapture(e.pointerId); } catch (err) {}
@@ -129,6 +130,7 @@
     touchUsed: function () { return touchUsed; },
     onActivity: function (f) { listeners.push(f); },
     anyHit: function () { for (var k in hits) if (hits[k]) return true; return mouse.clicks.length > 0 || touch.digLHit || touch.digRHit; },
-    clearKeys: function () { keys = {}; hits = {}; }
+    clearKeys: function () { keys = {}; hits = {}; },
+    setUIScale: function (s) { uiScale = s || 1; }
   };
 })(this);

@@ -20,11 +20,23 @@ body { touch-action: none; -webkit-user-select: none; user-select: none; -webkit
 #touch .digs .b { width: 74px; height: 74px; top: 0; font-size: 17px; color: #FF7722; border-color: #AA0000; }
 #touch .digs .b:first-child { left: 0; }
 #touch .digs .b:last-child { right: 0; }
-#touch .top { position: absolute; right: 10px; top: 10px; width: 216px; height: 42px; }
+#touch .top { position: absolute; right: 10px; top: 10px; width: 270px; height: 42px; }
 #touch .top .b { width: 50px; height: 40px; top: 0; font-size: 15px; }
 #touch .top .b:nth-child(1) { left: 0; }
 #touch .top .b:nth-child(2) { left: 54px; }
 #touch .top .b:nth-child(3) { left: 108px; }
 #touch .top .b:nth-child(4) { left: 162px; }
+#touch .top .b:nth-child(5) { left: 216px; }
+
+/* ---- 2026 style ---- */
+#stage.modern { background: #04060c; }
+#stage.modern canvas { image-rendering: auto; }
+#stage.modern #touch { font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Roboto, Arial, sans-serif; font-weight: 600; color: #CFF6FF; }
+#stage.modern #touch .b { border: 1px solid rgba(111, 233, 255, 0.45); border-radius: 16px; background: rgba(8, 14, 30, 0.42);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); box-shadow: 0 0 14px rgba(80, 200, 255, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.12); }
+#stage.modern #touch .b.on { background: rgba(80, 200, 255, 0.32); color: #fff; border-color: #6FE9FF; box-shadow: 0 0 18px rgba(80, 220, 255, 0.55); }
+#stage.modern #touch .pad .b { border-radius: 50%; }
+#stage.modern #touch .digs .b { color: #FFC59E; border-color: rgba(255, 130, 70, 0.55); box-shadow: 0 0 14px rgba(255, 110, 50, 0.22); border-radius: 50%; }
+#stage.modern #touch .top .b { border-radius: 12px; font-size: 14px; }
 #nogl { display: none; position: absolute; left: 10%; right: 10%; top: 30%; color: #FF5555;
   font: 18px "Courier New", monospace; text-align: center; border: 3px double #AA0000; padding: 20px; }

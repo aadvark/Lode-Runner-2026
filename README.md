@@ -1,7 +1,15 @@
 # BULLION RUN 3D
 
 An original 3D puzzle-platformer in the tradition of the classic 1983 dig-and-run games, played
-from an over-the-shoulder camera with an early-1990s MS-DOS look and PC-speaker sound.
+from an over-the-shoulder camera. It has two visual styles you can switch between at any time:
+
+- **1983 style** (classic): an early MS-DOS look with chunky pixels, a bold 16-colour palette, flat shading
+  and a 5x7 bitmap font.
+- **2026 style** (modern): full-resolution, per-pixel lighting with glowing materials, a star-field
+  sky, soft contact shadows, bloom, anti-aliasing, film-style colour grading and a clean modern UI.
+
+Press **G** (or use the STYLE entry on the title screen, the pause menu or Options, or the `'83/'26`
+touch button) to switch. Your choice is saved. Gameplay, levels and sound are identical in both styles.
 
 **To play:** open `index.html` in any modern browser (Chrome, Firefox, Edge or Safari).
 There is nothing to install, no build step and no internet connection needed. Everything (code,
@@ -37,6 +45,7 @@ Scoring: gold 250, trapping a sentinel 75, crushing one 75, clearing a vault 150
 | V | Reset the camera |
 | Esc or P | Pause menu |
 | M | Sound on/off |
+| G | Switch between the 1983 and 2026 styles |
 | `` ` `` (backquote) | Type a cheat code |
 
 **Mouse:** drag to turn the camera, left click digs left, right click digs right.
@@ -91,14 +100,14 @@ The tools need Node.js but the game does not.
 
 ```
 index.html        page shell (open this)
-css/style.css     layout, pixelated scaling, touch buttons
+css/style.css     layout, pixelated scaling, touch buttons (both styles)
 js/core.js        game rules, physics, holes, sentinel AI (no browser APIs: also runs in Node)
 js/levels.js      the 20 level maps
-js/textures.js    procedural 16x16 pixel-art texture atlas
-js/renderer.js    tiny WebGL renderer: flat-shaded boxes, stepped fog, dithered see-through
-js/world.js       builds the 3D scene: vault blocks, blocky characters, gold, effects
+js/textures.js    procedural textures: 16x16 pixel art (1983) and 64x64 smooth + glow maps (2026)
+js/renderer.js    WebGL renderer: 1983 flat-shaded pipeline and 2026 lit pipeline with bloom
+js/world.js       builds the 3D scene: vault blocks, characters, gold, effects, lights, glows
 js/audio.js       PC-speaker style square-wave sound effects (WebAudio)
-js/font.js        5x7 bitmap font
+js/font.js        5x7 bitmap font (1983) and system-typeface text (2026)
 js/input.js       keyboard, mouse and touch input
 js/main.js        screens, menus, camera system, HUD, cheats, saving, main loop
 tools/            level verifier, solver bot and tests (Node.js)

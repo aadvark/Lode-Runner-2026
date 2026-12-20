@@ -10,7 +10,7 @@
   var save = (function () {
     var s = {};
     try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') || {}; } catch (e) { s = {}; }
-    var d = { unlocked: 1, hi: 0, sound: true, pix: 2, sens: 3, invert: false, touch: 'auto', lastLevel: 0, seeThrough: true, best: {} };
+    var d = { unlocked: 1, hi: 0, sound: true, pix: 2, sens: 3, invert: false, touch: 'auto', lastLevel: 0, seeThrough: true, best: {}, skin: '1983' };
     for (var k in d) if (s[k] === undefined) s[k] = d[k];
     return s;
   })();
@@ -51,12 +51,39 @@
   Snd.setEnabled(save.sound);
   var world = new World();
 
+  // ------------------------------------------------------------------ visual style: 1983 or 2026
+  var MOD = false;
+  var MPAL = {}; // 1983 palette entry -> 2026 UI colour
+  [['K', '#05070D'], ['B', '#1E4FA8'], ['G', '#2FBF7A'], ['C', '#1FA3B8'], ['R', '#E0364A'], ['M', '#B23A9A'], ['N', '#6B4200'],
+   ['L', '#A9B8CF'], ['D', '#62708A'], ['b', '#6F9CFF'], ['g', '#6CFFB0'], ['c', '#6FE9FF'], ['r', '#FF5E6C'], ['m', '#FF7AE0'],
+   ['Y', '#FFD35C'], ['W', '#EEF4FF'], ['O', '#FF8A3D'], ['o', '#D9541E'], ['d', '#3A0A0A'], ['s', '#2A2F3A'], ['k', '#1A2040']]
+    .forEach(function (e) { MPAL[PAL[e[0]].toUpperCase()] = e[1]; });
+  var styleBtn = touchPad.querySelector('[data-k="style"]');
+  function applySkin() {
+    var want = save.skin === '2026';
+    var ok = R.setModern(want);
+    MOD = ok;
+    world.setModern(ok);
+    Font.setModern(ok, MPAL);
+    stage.classList.toggle('modern', ok);
+    if (styleBtn) styleBtn.textContent = ok ? "'26" : "'83";
+    resize();
+    if (want && !ok) { save.skin = '1983'; persist(); toast('2026 STYLE NOT SUPPORTED HERE', PAL.r); }
+  }
+  function toggleSkin() {
+    save.skin = save.skin === '2026' ? '1983' : '2026'; persist();
+    applySkin();
+    toast(save.skin === '2026' ? 'STYLE: 2026' : 'STYLE: 1983', PAL.c);
+    Snd.play('select');
+  }
+  function styleName() { return save.skin === '2026' ? '2026' : '1983'; }
+
   // ------------------------------------------------------------------ app state
   var app = {
     screen: 'title', back: [], sel: 0, hits: [], game: null, level: 0, score: 0, lives: 5,
     acc: 0, introT: 0, toasts: [], code: '', demo: null, demoT: 0, t: 0, overT: 0, startHi: 0, levelSel: 0, confirm: null
   };
-  var uiW = 320, uiH = 200;
+  var uiW = 320, uiH = 200, uiScale = 1;
 
   // ------------------------------------------------------------------ camera
   var cam = {
@@ -146,9 +173,24 @@
     var aspect = cw / ch;
     if (aspect >= 1.6) { uiH = 200; uiW = Math.round(200 * aspect); }
     else { uiW = 320; uiH = Math.round(320 / aspect); }
-    if (ui.width !== uiW || ui.height !== uiH) { ui.width = uiW; ui.height = uiH; }
-    var px = [1, 1, 2, 3][save.pix] || 2;
-    R.resize(uiW * px, uiH * px);
+    if (!MOD) {
+      if (ui.width !== uiW || ui.height !== uiH) { ui.width = uiW; ui.height = uiH; }
+      uctx.setTransform(1, 0, 0, 1, 0, 0); uiScale = 1; Input.setUIScale(1);
+      var px = [1, 1, 2, 3][save.pix] || 2;
+      R.resize(uiW * px, uiH * px);
+      return;
+    }
+    // 2026: UI and 3D at (close to) native resolution
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    uiScale = Math.min(8, ch * dpr / uiH);
+    var uw = Math.round(uiW * uiScale), uh = Math.round(uiH * uiScale);
+    if (ui.width !== uw || ui.height !== uh) { ui.width = uw; ui.height = uh; }
+    uctx.setTransform(uiScale, 0, 0, uiScale, 0, 0);
+    Input.setUIScale(uiScale);
+    var rs = [1, 0.6, 0.8, 1][save.pix] || 0.8;
+    var gw = cw * dpr * rs, gh = ch * dpr * rs, cap = 2560 / Math.max(gw, gh);
+    if (cap < 1) { gw *= cap; gh *= cap; }
+    R.resize(Math.max(64, Math.round(gw)), Math.max(64, Math.round(gh)));
   }
   window.addEventListener('resize', resize);
 
@@ -256,6 +298,7 @@
       it.push({ label: 'CONTROLS & RULES', fn: function () { go('controls'); } });
       it.push({ label: 'CHEAT CODES', fn: function () { go('cheats'); } });
       it.push({ label: 'OPTIONS', fn: function () { go('options'); } });
+      it.push({ label: 'STYLE: ' + styleName() + (MOD ? '  (MODERN)' : '  (CLASSIC)'), fn: function () { toggleSkin(); }, adj: true });
       return it;
     }
     if (s === 'pause') {
@@ -263,6 +306,7 @@
         { label: 'RESUME', fn: function () { app.screen = 'play'; app.back = []; Snd.play('select'); } },
         { label: 'RESTART LEVEL  (COSTS A LIFE)', fn: function () { app.back = []; app.screen = 'play'; app.game.killPlayer('restart'); if (app.game.state !== 'dying') { app.game.state = 'dying'; app.game.stateT = 0.2; } } },
         { label: 'VIEW: ' + (cam.mode === 'tactical' ? 'TACTICAL' : 'OVER-THE-SHOULDER'), fn: function () { cam.mode = cam.mode === 'tactical' ? 'shoulder' : 'tactical'; Snd.play('menu'); } },
+        { label: 'STYLE: ' + styleName(), fn: function () { toggleSkin(); } },
         { label: 'CONTROLS & RULES', fn: function () { go('controls'); } },
         { label: 'CHEATS', fn: function () { go('cheats'); } },
         { label: 'OPTIONS', fn: function () { go('options'); } },
@@ -271,8 +315,9 @@
     }
     if (s === 'options') {
       return [
+        { label: 'STYLE: ' + (save.skin === '2026' ? '2026 MODERN' : '1983 CLASSIC'), fn: function () { toggleSkin(); }, adj: true },
         { label: 'SOUND: ' + onOff(save.sound), fn: function () { save.sound = !save.sound; Snd.setEnabled(save.sound); persist(); Snd.play('select'); }, adj: true },
-        { label: 'PIXELS: ' + ['', 'CHUNKY', 'NORMAL', 'FINE'][save.pix], fn: function (d) { save.pix = ((save.pix - 1 + (d || 1) + 3) % 3) + 1; persist(); resize(); }, adj: true },
+        { label: (MOD ? 'RESOLUTION: ' + ['', 'FAST', 'BALANCED', 'SHARP'][save.pix] : 'PIXELS: ' + ['', 'CHUNKY', 'NORMAL', 'FINE'][save.pix]), fn: function (d) { save.pix = ((save.pix - 1 + (d || 1) + 3) % 3) + 1; persist(); resize(); }, adj: true },
         { label: 'MOUSE/TOUCH TURN SPEED: ' + save.sens, fn: function (d) { save.sens = ((save.sens - 1 + (d || 1) + 5) % 5) + 1; persist(); }, adj: true },
         { label: 'INVERT TILT: ' + onOff(save.invert), fn: function () { save.invert = !save.invert; persist(); }, adj: true },
         { label: 'SEE-THROUGH WALLS: ' + onOff(save.seeThrough), fn: function () { save.seeThrough = !save.seeThrough; persist(); }, adj: true },
@@ -401,7 +446,27 @@
   // ------------------------------------------------------------------ drawing helpers (UI canvas)
   function txt(s, x, y, c, sc, sh) { Font.draw(uctx, s, x, y, c || PAL.W, sc || 1, sh); }
   function ctr(s, y, c, sc, sh) { Font.center(uctx, s, uiW / 2, y, c || PAL.W, sc || 1, sh); }
+  function rr(x, y, w, h, r) {
+    uctx.beginPath(); uctx.moveTo(x + r, y); uctx.arcTo(x + w, y, x + w, y + h, r); uctx.arcTo(x + w, y + h, x, y + h, r);
+    uctx.arcTo(x, y + h, x, y, r); uctx.arcTo(x, y, x + w, y, r); uctx.closePath();
+  }
+  function rgba(hex, a) { hex = Font.col(hex); return 'rgba(' + parseInt(hex.substr(1, 2), 16) + ',' + parseInt(hex.substr(3, 2), 16) + ',' + parseInt(hex.substr(5, 2), 16) + ',' + a + ')'; }
   function panel(x, y, w, h, border) {
+    if (MOD) {
+      var bc = border || PAL.B;
+      uctx.save();
+      rr(x, y, w, h, 4);
+      var gr = uctx.createLinearGradient(0, y, 0, y + h);
+      gr.addColorStop(0, 'rgba(14,22,44,0.86)'); gr.addColorStop(1, 'rgba(5,8,18,0.9)');
+      uctx.fillStyle = gr; uctx.shadowColor = rgba(bc, 0.55); uctx.shadowBlur = 10; uctx.fill();
+      uctx.shadowBlur = 0;
+      uctx.lineWidth = 0.6; uctx.strokeStyle = rgba(bc, 0.95); uctx.stroke();
+      var hl = uctx.createLinearGradient(x, 0, x + w, 0);
+      hl.addColorStop(0, 'rgba(255,255,255,0)'); hl.addColorStop(0.5, 'rgba(255,255,255,0.35)'); hl.addColorStop(1, 'rgba(255,255,255,0)');
+      uctx.fillStyle = hl; uctx.fillRect(x + 6, y + 0.9, w - 12, 0.5);
+      uctx.restore();
+      return;
+    }
     x = Math.round(x); y = Math.round(y);
     uctx.fillStyle = '#000'; uctx.fillRect(x, y, w, h);
     uctx.fillStyle = border || PAL.b;
@@ -410,11 +475,20 @@
   }
   function blink(rate) { return Math.floor(app.t * (rate || 2)) % 2 === 0; }
 
+  function selBar(x, y, w, h) {
+    if (!MOD) { uctx.fillStyle = PAL.B; uctx.fillRect(x, y, w, h); return; }
+    uctx.save();
+    var g = uctx.createLinearGradient(x, 0, x + w, 0);
+    g.addColorStop(0, 'rgba(90,200,255,0.42)'); g.addColorStop(1, 'rgba(90,200,255,0.03)');
+    rr(x, y, w, h, Math.min(3, h / 2)); uctx.fillStyle = g; uctx.fill();
+    uctx.fillStyle = '#6FE9FF'; uctx.shadowColor = '#6FE9FF'; uctx.shadowBlur = 4; uctx.fillRect(x, y + 1, 1, h - 2);
+    uctx.restore();
+  }
   function drawList(items, x, y, w, lh, colFn) {
     app.hits = [];
     for (var i = 0; i < items.length; i++) {
       var it = items[i], yy = y + i * lh, selc = i === app.sel;
-      if (selc) { uctx.fillStyle = PAL.B; uctx.fillRect(x - 3, yy - 2, w + 6, lh); }
+      if (selc) selBar(x - 3, yy - 2, w + 6, lh);
       var label = it.label;
       var col = selc ? PAL.Y : (colFn ? colFn(it) : PAL.W);
       if (it.cheat) {
@@ -422,12 +496,33 @@
         txt(it.desc, x + 72, yy, selc ? PAL.Y : PAL.L);
         if (it.state) txt(it.state, x + w - Font.width(it.state), yy, it.state === 'ON' ? PAL.g : it.state === 'OFF' ? PAL.D : PAL.Y);
       } else txt(label, x, yy, col);
-      if (selc && blink(3)) txt('}', x - 9, yy, PAL.Y);
+      if (selc && (MOD || blink(3))) txt('}', x - 9, yy, PAL.Y);
       app.hits.push({ x: x - 3, y: yy - 2, w: w + 6, h: lh, i: i });
     }
   }
 
+  function drawLogoModern(y) {
+    var title = 'BULLION RUN', s = 3.6;
+    while (s > 1.4 && Font.width(title, s) + 14 * s / 3 > uiW - 24) s -= 0.2;
+    var tw = Font.width(title, s), bw = 13 * s / 2.6, w = tw + 4 + bw, x = uiW / 2 - w / 2, h = 7 * s;
+    var gr = uctx.createLinearGradient(0, y, 0, y + h);
+    gr.addColorStop(0, '#FFF6C9'); gr.addColorStop(0.45, '#FFC443'); gr.addColorStop(1, '#FF5E2B');
+    Font.draw(uctx, title, x, y, gr, s, { color: 'rgba(255,120,40,0.7)', blur: 12 });
+    // "3D" badge
+    var bx = x + tw + 4, by = y + h * 0.12, bh = h * 0.76;
+    uctx.save();
+    rr(bx, by, bw, bh, 2.5);
+    uctx.fillStyle = 'rgba(20,60,90,0.55)'; uctx.shadowColor = 'rgba(80,220,255,0.9)'; uctx.shadowBlur = 8; uctx.fill();
+    uctx.shadowBlur = 0; uctx.lineWidth = 0.8; uctx.strokeStyle = '#6FE9FF'; uctx.stroke();
+    uctx.restore();
+    Font.center(uctx, '3D', bx + bw / 2, by + bh / 2 - 7 * s * 0.4 / 2, '#BFF6FF', s * 0.4, { color: 'rgba(80,220,255,0.9)', blur: 6 });
+    var ly = y + h + 4, lg = uctx.createLinearGradient(x, 0, x + w, 0);
+    lg.addColorStop(0, 'rgba(255,190,80,0)'); lg.addColorStop(0.5, 'rgba(255,190,80,0.9)'); lg.addColorStop(1, 'rgba(255,190,80,0)');
+    uctx.fillStyle = lg; uctx.fillRect(x, ly, w, 0.6);
+    return y + h + 6;
+  }
   function drawLogo(y) {
+    if (MOD) return drawLogoModern(y);
     var title = 'BULLION RUN', tail = ' 3D';
     var s = 4;
     while (s > 1 && Font.width(title + tail, s) > uiW - 16) s--;
@@ -443,7 +538,34 @@
     return y + 7 * s + 2;
   }
 
+  function scoreBarModern() {
+    var y = uiH - 14, g = app.game;
+    uctx.save();
+    var bg = uctx.createLinearGradient(0, y - 4, 0, uiH);
+    bg.addColorStop(0, 'rgba(4,8,18,0)'); bg.addColorStop(0.35, 'rgba(4,8,18,0.82)'); bg.addColorStop(1, 'rgba(4,8,18,0.95)');
+    uctx.fillStyle = bg; uctx.fillRect(0, y - 4, uiW, uiH - y + 4);
+    var hl = uctx.createLinearGradient(0, 0, uiW, 0);
+    hl.addColorStop(0, 'rgba(111,233,255,0)'); hl.addColorStop(0.5, 'rgba(111,233,255,0.7)'); hl.addColorStop(1, 'rgba(111,233,255,0)');
+    uctx.fillStyle = hl; uctx.fillRect(0, y - 1.5, uiW, 0.5);
+    uctx.restore();
+    var parts = [
+      ['SCORE', String(app.score).padStart(7, '0'), PAL.W],
+      ['HI', String(Math.max(save.hi, app.score)).padStart(7, '0'), PAL.L],
+      ['LIVES', cheats.infiniteLives ? '\u221E' : String(app.lives), PAL.g],
+      ['GOLD', g ? (g.exitOpen ? 'EXIT OPEN' : String(g.goldLeftCount)) : '0', g && g.exitOpen ? PAL.g : PAL.Y],
+      ['LEVEL', String(app.level + 1) + '/' + LEVELS.length, PAL.W]
+    ];
+    var ls = 0.62, total = 0;
+    parts.forEach(function (p) { total += Font.width(p[0], ls) + 3 + Font.width(p[1]) + 12; });
+    var x = Math.max(4, (uiW - total + 12) / 2);
+    parts.forEach(function (p) {
+      Font.draw(uctx, p[0], x, y + 2.6, '#7F93B5', ls); x += Font.width(p[0], ls) + 3;
+      Font.draw(uctx, p[1], x, y, p[2]); x += Font.width(p[1]) + 12;
+    });
+    if (anyCheat() && uiW >= 380) Font.draw(uctx, 'CHEATS ON', uiW - Font.width('CHEATS ON', ls) - 5, y + 2.6, blink(1) ? PAL.r : PAL.R, ls);
+  }
   function scoreBar() {
+    if (MOD) return scoreBarModern();
     var y = uiH - 11;
     uctx.fillStyle = '#000'; uctx.fillRect(0, y - 1, uiW, 12);
     uctx.fillStyle = PAL.B; uctx.fillRect(0, y - 2, uiW, 1);
@@ -485,8 +607,12 @@
     drawList(items, x, y, w - 20, lh);
     y += items.length * lh + 12;
     ctr('HI-SCORE ' + String(save.hi).padStart(7, '0'), y, PAL.Y, 1, PAL.K); y += 10;
-    uctx.fillStyle = '#000'; uctx.fillRect(0, uiH - 23, uiW, 23);
-    ctr('ENTER/CLICK TO SELECT  -  M: SOUND ' + onOff(save.sound), uiH - 20, PAL.L);
+    if (MOD) {
+      var fg = uctx.createLinearGradient(0, uiH - 30, 0, uiH);
+      fg.addColorStop(0, 'rgba(4,8,18,0)'); fg.addColorStop(1, 'rgba(4,8,18,0.92)');
+      uctx.fillStyle = fg; uctx.fillRect(0, uiH - 30, uiW, 30);
+    } else { uctx.fillStyle = '#000'; uctx.fillRect(0, uiH - 23, uiW, 23); }
+    ctr('ENTER/CLICK TO SELECT  -  M: SOUND ' + onOff(save.sound) + '  -  G: STYLE', uiH - 20, PAL.L);
     ctr(uiW >= 340 ? '(C) 2026  AN ORIGINAL GAME  -  NO JUMPING, ONLY DIGGING' : '(C) 2026  AN ORIGINAL GAME', uiH - 10, PAL.D);
   }
 
@@ -500,7 +626,7 @@
       var c = i % cols, r = Math.floor(i / cols), x = x0 + c * (bw + gap), y = y0 + r * (bh + gap);
       var open = i < save.unlocked, sel = i === app.levelSel;
       panel(x, y, bw, bh, sel ? PAL.Y : open ? PAL.b : PAL.D);
-      if (sel) { uctx.fillStyle = PAL.B; uctx.fillRect(x + 3, y + 3, bw - 6, bh - 6); }
+      if (sel) selBar(x + 3, y + 3, bw - 6, bh - 6);
       Font.center(uctx, open ? String(i + 1).padStart(2, '0') : '--', x + bw / 2, y + 8, open ? (sel ? PAL.Y : PAL.W) : PAL.D, 1);
       app.hits.push({ x: x, y: y, w: bw, h: bh, i: i });
     }
@@ -540,7 +666,7 @@
     ['MOUSE DRAG', 'TURN CAMERA   WHEEL: ZOOM'],
     ['Q E / R F', 'TURN / TILT CAMERA  - = ZOOM'],
     ['TAB OR C', 'TACTICAL VIEW OF THE VAULT'],
-    ['V', 'RESET CAMERA'],
+    ['V', 'RESET CAMERA    G: 1983/2026 STYLE'],
     ['ESC OR P', 'PAUSE       M: SOUND ON/OFF'],
     ['` KEY', 'TYPE A CHEAT CODE'],
     ['TOUCH', 'PAD, DIG BUTTONS, DRAG, PINCH'],
@@ -641,12 +767,13 @@
 
   // ------------------------------------------------------------------ main loop
   var last = performance.now();
-  resize();
+  applySkin();
 
   function frame(now) {
     var dt = Math.min(0.1, (now - last) / 1000); last = now;
     app.t += dt;
     if (Input.hit(['KeyM']) && app.screen !== 'code') { save.sound = !save.sound; Snd.setEnabled(save.sound); persist(); toast('SOUND ' + onOff(save.sound), PAL.c); }
+    if ((Input.hit(['KeyG']) && app.screen !== 'code') || Input.hit(['__style'])) toggleSkin();
 
     var g = app.game, scr = app.screen;
     // ---------------- update
@@ -692,19 +819,24 @@
       var tgt = scene.player ? [scene.player.cx + scene.player.ox, (H - 1) - (scene.player.cy + scene.player.oy) + 0.1, 0.1] : cam.look;
       var occ = world.computeOcclusion(scene, cam.eye, tgt, save.seeThrough && shoulder && !hide);
       world.prepare(scene, occ);
-      world.drawDynamic(scene, scr === 'play' || scene === app.demo ? dt : 0, { hidePlayer: hide });
       var aspect = uiW / uiH;
       var proj = M4.persp(Math.PI / 3, aspect, 0.1, 300);
       var view = M4.lookAt(cam.eye, cam.look, [0, 1, 0]);
+      world.drawDynamic(scene, scr === 'play' || scene === app.demo ? dt : 0, {
+        hidePlayer: hide, camR: [view[0], view[4], view[8]], camU: [view[1], view[5], view[9]], focus: cam.look
+      });
       R.fog = cam.fog;
-      R.bright = scr === 'pause' || scr === 'gameover' || scr === 'victory' ? 0.55 : hide ? 0.5 : 1;
+      R.bright = scr === 'pause' || scr === 'gameover' || scr === 'victory' ? 0.55 : hide ? (MOD ? 0.6 : 0.5) : 1;
+      R.eye = cam.eye; R.time = app.t; R.lights = world.lights;
       R.begin(M4.mul(proj, view));
       R.draw(world.stat);
       R.draw(world.dyn);
+      if (MOD) { R.drawFx(world.shade, 'shade'); R.drawFx(world.glow, 'add'); }
+      R.end();
     }
 
     // ---------------- UI
-    uctx.clearRect(0, 0, uiW, uiH);
+    uctx.clearRect(0, 0, uiW + 1, uiH + 1);
     switch (scr) {
       case 'title': drawTitle(); break;
       case 'levels': drawLevels(); break;
