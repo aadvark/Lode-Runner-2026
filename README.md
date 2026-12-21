@@ -19,9 +19,15 @@ Press **G** (or use the Style control on the title screen, the pause menu or Opt
 touch button) to cycle 1983 → Y2K → 2026. Your choice is saved. Gameplay, levels and sound are
 identical in all three.
 
-**To play:** open `index.html` in any modern browser (Chrome, Firefox, Edge or Safari).
-There is nothing to install, no build step and no internet connection needed. Everything (code,
-procedurally generated textures, models, sound synthesis, font) is in this folder.
+**To play:** open `index.html` in any modern browser (Chrome, Firefox, Edge or Safari). It's the
+game's landing page: hit **Launch game**, or pick an era card to start in that style. You can also open
+`play.html` to go straight into the game. There is nothing to install, no build step and no internet
+connection needed. Everything (code, procedurally generated textures, models, sound synthesis,
+font, landing-page screenshots) is in this folder.
+
+On phones and tablets the game plays in **landscape only**. Held upright, it shows a "turn your
+device sideways" screen and pauses. Where the browser allows it, your first tap also switches to
+full screen and locks the orientation to landscape.
 
 ## The rules
 
@@ -58,7 +64,7 @@ Scoring: gold 250, trapping a sentinel 75, crushing one 75, clearing a vault 150
 
 **Mouse:** drag to turn the camera, left click digs left, right click digs right.
 
-**Touch:** an on-screen pad, dig buttons and camera buttons appear automatically on touch screens.
+**Touch (landscape):** an on-screen pad, dig buttons and camera buttons appear automatically on touch screens.
 Drag to turn the camera and pinch to zoom. You can force them on or off in Options.
 
 Left and right always follow the screen, even when the camera is turned round behind the vault.
@@ -107,7 +113,9 @@ The tools need Node.js but the game does not.
 ## Files
 
 ```
-index.html        page shell (open this)
+index.html        landing page: intro, the three eras, features, gallery and Launch button (open this)
+play.html         the game itself (play.html?style=1983|y2k|2026 picks a style)
+assets/           screenshots used by the landing page
 css/style.css     layout, pixelated scaling, touch buttons, 2026 glass interface
 js/core.js        game rules, physics, holes, sentinel AI (no browser APIs: also runs in Node)
 js/levels.js      the 20 level maps

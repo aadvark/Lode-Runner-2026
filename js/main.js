@@ -66,6 +66,9 @@
   var MINE = false;
   var SKINS = ['1983', 'y2k', '2026'], SKIN_MODE = { '1983': 'classic', y2k: 'y2k', '2026': 'mine' };
   if (SKINS.indexOf(save.skin) < 0) save.skin = '1983';
+  // a landing-page link can pick the style: play.html?style=1983|y2k|2026
+  var qStyle = /[?&]style=([^&#]+)/.exec(location.search);
+  if (qStyle) { qStyle = decodeURIComponent(qStyle[1]).toLowerCase(); if (SKINS.indexOf(qStyle) >= 0) { save.skin = qStyle; persist(); } }
   var styleBtn = touchPad.querySelector('[data-k="style"]');
   var ui26 = document.getElementById('ui26');
   function applySkin() {
@@ -803,12 +806,28 @@
   var last = performance.now();
   applySkin();
 
+  // landscape only on touch devices: pause while upright, and on the first tap try to
+  // go full screen and lock the orientation (only some browsers allow the lock)
+  var portraitMQ = window.matchMedia ? window.matchMedia('(orientation: portrait) and (pointer: coarse)') : { matches: false };
+  if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
+    var tryLock = function () {
+      document.removeEventListener('pointerdown', tryLock, true);
+      var de = document.documentElement, rq = de.requestFullscreen || de.webkitRequestFullscreen;
+      if (!rq || document.fullscreenElement) return;
+      try {
+        var pr = rq.call(de, { navigationUI: 'hide' });
+        if (pr && pr.then) pr.then(function () { if (screen.orientation && screen.orientation.lock) return screen.orientation.lock('landscape'); }).catch(function () {});
+      } catch (e) {}
+    };
+    document.addEventListener('pointerdown', tryLock, true);
+  }
   function frame(now) {
     var dt = Math.min(0.1, (now - last) / 1000); last = now;
     app.t += dt;
     if (Input.hit(['KeyM']) && app.screen !== 'code') { save.sound = !save.sound; Snd.setEnabled(save.sound); persist(); toast('SOUND ' + onOff(save.sound), PAL.c); }
     if ((Input.hit(['KeyG']) && app.screen !== 'code') || Input.hit(['__style'])) toggleSkin(1);
 
+    if (portraitMQ.matches && app.screen === 'play') { app.screen = 'pause'; app.sel = 0; app.back = []; Snd.stopFall(); }
     var g = app.game, scr = app.screen;
     // ---------------- update
     switch (scr) {

@@ -2,51 +2,363 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#000000">
-<title>BULLION RUN 3D</title>
-<link rel="stylesheet" href="css/style.css">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#120d0a">
+<meta name="description" content="BULLION RUN 3D: dig, trap and escape through 20 underground vaults. One puzzle-platformer, three eras of graphics: 1983, Y2K and 2026. Free, no install.">
+<title>BULLION RUN 3D: Dig. Trap. Escape.</title>
+<style>
+:root {
+  --gold: #F7B731; --gold2: #FFD97A; --amber: #F2A623; --ink: #F4EDE4; --dim: rgba(244, 237, 228, .68);
+  --bg: #0e0a08; --bg2: #17110d; --glass: rgba(30, 22, 17, .62); --line: rgba(255, 214, 150, .16);
+  --sans: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Roboto, Arial, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'Courier New', monospace;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); line-height: 1.55; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+a { color: inherit; text-decoration: none; }
+img { display: block; max-width: 100%; }
+.wrap { width: min(1160px, 92vw); margin: 0 auto; }
+
+/* buttons */
+.btn { display: inline-flex; align-items: center; gap: .6em; padding: .95em 1.6em; border-radius: 999px; font-weight: 700; font-size: 1rem;
+  border: 1px solid var(--line); background: rgba(255, 255, 255, .05); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  transition: transform .15s ease, box-shadow .2s ease, background .2s ease; cursor: pointer; white-space: nowrap; }
+.btn:hover { transform: translateY(-2px); background: rgba(255, 255, 255, .09); }
+.btn svg { width: 1.15em; height: 1.15em; flex: none; }
+.btn.primary { color: #24160a; border: none; background: linear-gradient(180deg, var(--gold2), var(--amber));
+  box-shadow: 0 10px 34px rgba(247, 183, 49, .35), inset 0 1px 0 rgba(255, 255, 255, .5); }
+.btn.primary:hover { box-shadow: 0 14px 44px rgba(247, 183, 49, .5), inset 0 1px 0 rgba(255, 255, 255, .5); background: linear-gradient(180deg, #FFE39A, var(--gold)); }
+.btn.big { font-size: 1.15rem; padding: 1.05em 2em; }
+
+/* nav */
+nav { position: fixed; top: 0; left: 0; right: 0; z-index: 20; transition: background .3s, border-color .3s; border-bottom: 1px solid transparent; }
+nav.solid { background: rgba(14, 10, 8, .78); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-color: var(--line); }
+nav .wrap { display: flex; align-items: center; gap: 2em; height: 68px; }
+.logo { font-weight: 900; letter-spacing: -.02em; font-size: 1.15rem; display: flex; align-items: center; gap: .45em; }
+.logo b { background: linear-gradient(90deg, #FFF3D6, var(--gold) 55%, #FF8A3D); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.chip3d { font-size: .68em; font-weight: 900; color: #24160a; background: linear-gradient(180deg, var(--gold2), var(--amber)); padding: .1em .45em; border-radius: .45em; }
+nav ul { list-style: none; display: flex; gap: 1.6em; margin: 0 0 0 auto; padding: 0; font-size: .95rem; color: var(--dim); }
+nav ul a:hover { color: var(--ink); }
+nav .btn { padding: .6em 1.15em; font-size: .9rem; }
+
+/* hero */
+.hero { position: relative; min-height: 100vh; min-height: 100svh; display: flex; align-items: center; padding: 120px 0 80px; overflow: hidden; }
+.hero .bg { position: absolute; inset: 0; background: url(assets/shot-2026-robot.jpg) center 40% / cover no-repeat; transform: scale(1.06); animation: drift 24s ease-in-out infinite alternate; }
+.hero::before { content: ''; position: absolute; inset: 0; z-index: 1;
+  background: linear-gradient(90deg, rgba(14, 10, 8, .95) 0%, rgba(14, 10, 8, .78) 38%, rgba(14, 10, 8, .2) 75%, rgba(14, 10, 8, .35) 100%),
+              linear-gradient(0deg, var(--bg) 0%, transparent 30%); }
+@keyframes drift { from { transform: scale(1.06) translate(0, 0); } to { transform: scale(1.12) translate(-1.5%, -1%); } }
+.hero .wrap { position: relative; z-index: 2; }
+.eyebrow { font-size: .8rem; font-weight: 700; letter-spacing: .28em; text-transform: uppercase; color: var(--gold); }
+.hero h1 { margin: .25em 0 .1em; font-size: clamp(3rem, 9vw, 6.6rem); line-height: .92; font-weight: 900; letter-spacing: -.035em; }
+.hero h1 .g { background: linear-gradient(100deg, #FFF6E0 0%, var(--gold) 45%, #FF8A3D 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 6px 30px rgba(247, 140, 40, .25)); }
+.hero h1 .chip3d { font-size: .3em; vertical-align: top; position: relative; top: .5em; margin-left: .15em; }
+.hero .tag { font-size: clamp(1.3rem, 2.6vw, 1.9rem); font-weight: 800; margin: .2em 0 .5em; }
+.hero p.lead { max-width: 34em; font-size: 1.12rem; color: var(--dim); margin: 0 0 2em; }
+.cta { display: flex; flex-wrap: wrap; gap: 1em; align-items: center; }
+.facts { display: flex; flex-wrap: wrap; gap: .6em; margin-top: 2.2em; }
+.facts span { font-size: .85rem; color: var(--dim); padding: .45em .9em; border-radius: 999px; background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.facts b { color: var(--ink); }
+.scroll-hint { position: absolute; left: 50%; bottom: 26px; z-index: 2; transform: translateX(-50%); color: var(--dim); font-size: .8rem; letter-spacing: .2em; text-transform: uppercase; animation: bob 2s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translate(-50%, 6px); } }
+
+/* sections */
+section { padding: 110px 0; position: relative; }
+.sh { text-align: center; max-width: 46em; margin: 0 auto 3.2em; }
+.sh h2 { font-size: clamp(2rem, 4.6vw, 3.2rem); line-height: 1.05; letter-spacing: -.025em; margin: .3em 0 .35em; font-weight: 900; }
+.sh p { color: var(--dim); font-size: 1.1rem; margin: 0; }
+
+/* eras */
+#eras { background: radial-gradient(ellipse at 50% 0%, #2a1d14 0%, var(--bg) 60%); }
+.timeline { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.6em; }
+.timeline::before { content: ''; position: absolute; top: 30px; left: 8%; right: 8%; height: 2px; background: linear-gradient(90deg, #5555FF, #44E0FF 50%, var(--gold)); opacity: .5; }
+.era { position: relative; display: flex; flex-direction: column; }
+.era .yr { align-self: center; z-index: 1; font-weight: 900; font-size: 1.15rem; padding: .45em 1.1em; border-radius: 999px; margin-bottom: 1.4em; border: 1px solid var(--line); background: var(--bg2); }
+.era.e83 .yr { font-family: var(--mono); color: #55FFFF; border-color: #5555FF; background: #000; border-radius: 0; }
+.era.ey2k .yr { color: #9FF3FF; border-color: rgba(68, 224, 255, .5); box-shadow: 0 0 22px rgba(68, 224, 255, .35); }
+.era.e26 .yr { color: #24160a; border: none; background: linear-gradient(180deg, var(--gold2), var(--amber)); box-shadow: 0 0 26px rgba(247, 183, 49, .35); }
+.card { flex: 1; display: flex; flex-direction: column; border-radius: 20px; overflow: hidden; background: var(--glass); border: 1px solid var(--line); transition: transform .25s ease, border-color .25s; }
+.card:hover { transform: translateY(-6px); border-color: rgba(255, 214, 150, .4); }
+.card .pic { aspect-ratio: 16 / 9; overflow: hidden; }
+.card .pic img { width: 100%; height: 100%; object-fit: cover; transition: transform .5s ease; }
+.card:hover .pic img { transform: scale(1.05); }
+.e83 .pic img { image-rendering: pixelated; }
+.card .body { padding: 1.4em 1.5em 1.6em; display: flex; flex-direction: column; gap: .6em; flex: 1; }
+.card h3 { margin: 0; font-size: 1.3rem; }
+.e83 h3 { font-family: var(--mono); color: #55FFFF; letter-spacing: .05em; text-transform: uppercase; font-size: 1.15rem; }
+.ey2k h3 { color: #9FF3FF; text-shadow: 0 0 14px rgba(68, 224, 255, .6); }
+.e26 h3 { color: var(--gold2); }
+.card p { margin: 0; color: var(--dim); font-size: .98rem; flex: 1; }
+.card .go { margin-top: .6em; font-weight: 700; color: var(--gold); display: inline-flex; align-items: center; gap: .4em; }
+.card .go svg { width: 1em; height: 1em; transition: transform .2s; }
+.card:hover .go svg { transform: translateX(4px); }
+.tribute { text-align: center; margin-top: 2.6em; color: var(--dim); font-style: italic; }
+
+/* features */
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.3em; }
+.feat { padding: 1.7em; border-radius: 20px; background: linear-gradient(180deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, .015)); border: 1px solid var(--line); }
+.feat .ic { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; margin-bottom: 1em; color: var(--gold);
+  background: rgba(247, 183, 49, .12); border: 1px solid rgba(247, 183, 49, .28); }
+.feat .ic svg { width: 24px; height: 24px; }
+.feat h3 { margin: 0 0 .35em; font-size: 1.15rem; }
+.feat p { margin: 0; color: var(--dim); font-size: .97rem; }
+
+/* showcase */
+#look { background: linear-gradient(180deg, var(--bg) 0%, #1a120d 50%, var(--bg) 100%); }
+.show { display: grid; grid-template-columns: 1.35fr 1fr; grid-template-rows: auto auto; gap: 1.2em; }
+.show figure { margin: 0; position: relative; border-radius: 20px; overflow: hidden; border: 1px solid var(--line); }
+.show figure:first-child { grid-row: span 2; }
+.show img { width: 100%; height: 100%; object-fit: cover; }
+.show figcaption { position: absolute; left: 1em; bottom: 1em; right: 1em; font-size: .9rem; font-weight: 600; padding: .55em .9em; border-radius: 12px;
+  background: rgba(14, 10, 8, .62); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid var(--line); width: fit-content; }
+
+/* how to play */
+.how { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6em; align-items: start; }
+.panel { padding: 2em; border-radius: 22px; background: var(--glass); border: 1px solid var(--line); }
+.panel h3 { margin: 0 0 1em; font-size: 1.3rem; }
+ol.steps { margin: 0; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 1em; }
+ol.steps li { counter-increment: s; display: grid; grid-template-columns: 2.2em 1fr; gap: .8em; color: var(--dim); }
+ol.steps li::before { content: counter(s); width: 2.2em; height: 2.2em; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #24160a; background: linear-gradient(180deg, var(--gold2), var(--amber)); }
+ol.steps b { color: var(--ink); }
+table.keys { width: 100%; border-collapse: collapse; font-size: .95rem; }
+table.keys td { padding: .6em 0; border-bottom: 1px solid rgba(255, 255, 255, .06); color: var(--dim); vertical-align: middle; }
+table.keys tr:last-child td { border-bottom: none; }
+table.keys td:first-child { width: 48%; }
+kbd { display: inline-block; min-width: 1.9em; text-align: center; font-family: var(--mono); font-size: .82rem; color: var(--ink); padding: .25em .5em; margin: 0 .15em .15em 0;
+  border-radius: 7px; background: linear-gradient(180deg, #3a2e25, #261d17); border: 1px solid rgba(255, 255, 255, .12); box-shadow: 0 2px 0 #0b0806; }
+.note { margin-top: 1.2em; font-size: .9rem; color: var(--dim); display: flex; gap: .6em; align-items: flex-start; }
+.note svg { flex: none; width: 1.2em; height: 1.2em; color: var(--gold); margin-top: .15em; }
+
+/* final cta */
+.final { text-align: center; padding: 130px 0; overflow: hidden; }
+.final .bg { position: absolute; inset: 0; background: url(assets/shot-2026-tactical.jpg) center / cover; opacity: .32; }
+.final::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(14, 10, 8, .3) 0%, var(--bg) 75%); }
+.final .wrap { position: relative; z-index: 1; }
+.final h2 { font-size: clamp(2.4rem, 6vw, 4.4rem); margin: 0 0 .25em; font-weight: 900; letter-spacing: -.03em; line-height: 1; }
+.final p { color: var(--dim); font-size: 1.15rem; margin: 0 0 2em; }
+.final .cta { justify-content: center; }
+
+footer { border-top: 1px solid var(--line); padding: 2.2em 0 2.6em; color: var(--dim); font-size: .88rem; }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 1em 2em; justify-content: space-between; }
+
+/* reveal on scroll */
+.rv { opacity: 0; transform: translateY(26px); transition: opacity .7s ease, transform .7s ease; }
+.rv.in { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .rv { opacity: 1; transform: none; } .hero .bg, .scroll-hint { animation: none; } html { scroll-behavior: auto; } }
+
+@media (max-width: 900px) {
+  nav ul { display: none; }
+  nav .btn { margin-left: auto; }
+  .timeline, .grid { grid-template-columns: 1fr; }
+  .timeline::before { display: none; }
+  .era .yr { align-self: flex-start; margin-bottom: .8em; }
+  .show { grid-template-columns: 1fr; }
+  .show figure:first-child { grid-row: auto; }
+  .how { grid-template-columns: 1fr; }
+  .hero::before { background: linear-gradient(0deg, var(--bg) 0%, rgba(14, 10, 8, .82) 45%, rgba(14, 10, 8, .55) 100%); }
+  section { padding: 80px 0; }
+}
+@media (min-width: 901px) and (max-width: 1100px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+</style>
 </head>
 <body>
-<div id="stage">
-  <canvas id="gl"></canvas>
-  <canvas id="ui"></canvas>
-  <div id="touch">
-    <div class="pad">
-      <div class="b up" data-k="up">&#9650;</div>
-      <div class="b left" data-k="left">&#9664;</div>
-      <div class="b right" data-k="right">&#9654;</div>
-      <div class="b down" data-k="down">&#9660;</div>
+
+<nav id="nav">
+  <div class="wrap">
+    <a class="logo" href="#top"><b>BULLION RUN</b><span class="chip3d">3D</span></a>
+    <ul>
+      <li><a href="#eras">Three eras</a></li>
+      <li><a href="#features">Features</a></li>
+      <li><a href="#look">Gallery</a></li>
+      <li><a href="#how">How to play</a></li>
+    </ul>
+    <a class="btn primary launch" href="play.html">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>Play now</a>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="bg" role="img" aria-label="A miner with a headlamp faces a hovering robot sentinel in a lantern-lit mine"></div>
+  <div class="wrap">
+    <div class="eyebrow">A descent into the sunken vaults</div>
+    <h1><span class="g">BULLION<br>RUN</span><span class="chip3d">3D</span></h1>
+    <div class="tag">Dig. Trap. Escape.</div>
+    <p class="lead">You have no weapons and you can't jump. You have a pickaxe, a headlamp and your wits. Clear twenty vaults of gold
+      while robot sentinels hunt you through the tunnels, and dig the ground out from under them.</p>
+    <div class="cta">
+      <a class="btn primary big launch" href="play.html">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>Launch game</a>
+      <a class="btn" href="#eras">Choose your era</a>
     </div>
-    <div class="digs">
-      <div class="b dig" data-k="digL">DIG<br>&#9664;</div>
-      <div class="b dig" data-k="digR">DIG<br>&#9654;</div>
-    </div>
-    <div class="top">
-      <div class="b small" data-k="rotL">&#8634;</div>
-      <div class="b small" data-k="rotR">&#8635;</div>
-      <div class="b small" data-k="cam">CAM</div>
-      <div class="b small" data-k="style">'83</div>
-      <div class="b small" data-k="pause">II</div>
+    <div class="facts">
+      <span><b>20</b> hand-built vaults</span>
+      <span><b>3</b> graphics eras</span>
+      <span><b>Free</b> · no install · plays offline</span>
+      <span>Keyboard, mouse &amp; touch</span>
     </div>
   </div>
-  <div id="nogl">
-    BULLION RUN 3D needs WebGL, which this browser has switched off.<br><br>
-    Try a current version of Chrome, Firefox, Edge or Safari, or enable hardware acceleration.
+  <div class="scroll-hint">Scroll</div>
+</header>
+
+<section id="eras">
+  <div class="wrap">
+    <div class="sh rv">
+      <div class="eyebrow">One game · three eras</div>
+      <h2>Forty-three years of graphics,<br>one key apart.</h2>
+      <p>Computer graphics reinvent themselves roughly every twenty years. BULLION RUN 3D lets you play the same vaults in all three
+        generations and switch between them at any moment: press <kbd>G</kbd> mid-run and watch the world rebuild itself.</p>
+    </div>
+    <div class="timeline">
+      <a class="era e83 rv" href="play.html?style=1983">
+        <span class="yr">1983</span>
+        <div class="card">
+          <div class="pic"><img src="assets/shot-1983.jpg" alt="The 1983 style: chunky pixel bricks, a white ladder and bold 16-colour palette" loading="lazy"></div>
+          <div class="body">
+            <h3>Classic</h3>
+            <p>Chunky pixels, a bold 16-colour palette, flat shading, a 5x7 bitmap font and square-wave beeps. It's the look of a home computer at the dawn of the 80s.</p>
+            <span class="go">Play in 1983 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+          </div>
+        </div>
+      </a>
+      <a class="era ey2k rv" href="play.html?style=y2k">
+        <span class="yr">Y2K</span>
+        <div class="card">
+          <div class="pic"><img src="assets/shot-y2k.jpg" alt="The Y2K style: neon glowing blocks and a light-beam ladder under a star field" loading="lazy"></div>
+          <div class="body">
+            <h3>Millennium</h3>
+            <p>Neon tiles, glowing light-beam ladders, a star-field sky and lashings of bloom. It's the turn-of-the-century vision of the future, in all its chrome-and-glow glory.</p>
+            <span class="go">Play in Y2K <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+          </div>
+        </div>
+      </a>
+      <a class="era e26 rv" href="play.html?style=2026">
+        <span class="yr">2026</span>
+        <div class="card">
+          <div class="pic"><img src="assets/shot-2026.jpg" alt="The 2026 style: a lantern-lit underground mine with rock ledges and a wooden ladder" loading="lazy"></div>
+          <div class="body">
+            <h3>Modern</h3>
+            <p>A deep underground mine with rough-hewn rock, timber props, flickering lanterns, a working headlamp, drifting dust and a cinematic grade. A miner faces robot sentinels.</p>
+            <span class="go">Play in 2026 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+          </div>
+        </div>
+      </a>
+    </div>
+    <p class="tribute rv">A tribute to how far pictures on a screen have come, and to the puzzle games that started it all.</p>
   </div>
-</div>
-<div id="ui26"></div>
-<script src="js/core.js"></script>
-<script src="js/levels.js"></script>
-<script src="js/textures.js"></script>
-<script src="js/renderer.js"></script>
-<script src="js/font.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/input.js"></script>
-<script src="js/world.js"></script>
-<script src="js/mine.js"></script>
-<script src="js/ui2026.js"></script>
-<script src="js/main.js"></script>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <div class="sh rv">
+      <div class="eyebrow">Why you'll keep digging</div>
+      <h2>Simple rules. Devious vaults.</h2>
+      <p>Every vault is a puzzle with one way out. Read the layout, plan your route and outthink the machines.</p>
+    </div>
+    <div class="grid">
+      <div class="feat rv"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4c3 0 6 1.5 7 3-3-.5-6 0-8 1.5"/><path d="M14 4c-3 0-6 1.5-7 3 3-.5 6 0 8 1.5"/><path d="M14 8.5 5 21"/></svg></div>
+        <h3>Dig and trap</h3><p>Blast holes in the floor to the left or right. Sentinels that walk in fall and get stuck, but the rock grows back fast, so time it right.</p></div>
+      <div class="feat rv"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="7" width="12" height="10" rx="2"/><circle cx="12" cy="12" r="1.8"/><path d="M12 7V4M9 21v-4M15 21v-4"/></svg></div>
+        <h3>Relentless sentinels</h3><p>The robots track you through the shortest route, scoop up any gold they pass and climb out of traps if you dawdle.</p></div>
+      <div class="feat rv"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 12l9 4 9-4M3 17l9 4 9-4"/></svg></div>
+        <h3>A camera that works with you</h3><p>An over-the-shoulder 3D view you can swing around and zoom. Walls in the way turn see-through. Tap for a tactical view of the whole vault.</p></div>
+      <div class="feat rv"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 21V3M17 21V3M7 7h10M7 12h10M7 17h10"/></svg></div>
+        <h3>Ladders, bars and secrets</h3><p>Climb, hang hand-over-hand and drop. Watch out for false floors, and find the hidden escape ladder that rises when the last bar is taken.</p></div>
+      <div class="feat rv"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div>
+        <h3>20 hand-built vaults</h3><p>From the first gentle steps to the Mother Lode. Every vault is checked by a solver bot to be beatable. Progress, best score and settings save automatically.</p></div>
+      <div class="feat rv"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z"/></svg></div>
+        <h3>A full book of cheats</h3><p>Invincibility, frozen sentinels, instant digging, a free camera and more. Type a code mid-game, or flip switches in the cheats menu.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="look">
+  <div class="wrap">
+    <div class="sh rv">
+      <div class="eyebrow">Gallery</div>
+      <h2>Lights down. Headlamp on.</h2>
+      <p>The 2026 era is rendered live in your browser: procedural rock and timber, a real headlamp spotlight, lantern light, bloom and film grain. Nothing is pre-recorded.</p>
+    </div>
+    <div class="show">
+      <figure class="rv"><img src="assets/shot-2026-miner.jpg" alt="Close-up of the miner and a robot sentinel carrying gold" loading="lazy"><figcaption>The sentinel has the gold. Time to dig.</figcaption></figure>
+      <figure class="rv"><img src="assets/shot-2026-tactical.jpg" alt="Tactical view of a whole vault" loading="lazy"><figcaption>Tactical view: plan the whole vault</figcaption></figure>
+      <figure class="rv"><img src="assets/shot-2026-menu.jpg" alt="The 2026 title menu with frosted-glass panels" loading="lazy"><figcaption>A modern, frosted-glass interface</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <div class="sh rv">
+      <div class="eyebrow">How to play</div>
+      <h2>Learn it in a minute.</h2>
+    </div>
+    <div class="how">
+      <div class="panel rv">
+        <h3>The rules</h3>
+        <ol class="steps">
+          <li><span><b>Collect every bar of gold</b> in the vault, including any the sentinels are carrying.</span></li>
+          <li><span><b>Dig holes</b> down-left or down-right to trap sentinels and open shortcuts. Bricks grow back; stone never breaks.</span></li>
+          <li><span><b>Don't get caught.</b> Touch a sentinel and you lose a life. A sentinel crushed by regrowing rock comes back elsewhere.</span></li>
+          <li><span><b>Escape</b> up the hidden ladder that appears once the last bar is yours, and climb out the top.</span></li>
+        </ol>
+      </div>
+      <div class="panel rv">
+        <h3>Controls</h3>
+        <table class="keys">
+          <tr><td><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></td><td>Run, climb, hang and drop</td></tr>
+          <tr><td><kbd>Z</kbd> / <kbd>X</kbd> or click</td><td>Dig down-left / down-right</td></tr>
+          <tr><td><kbd>Q</kbd><kbd>E</kbd> or drag</td><td>Swing the camera</td></tr>
+          <tr><td><kbd>Tab</kbd></td><td>Tactical view</td></tr>
+          <tr><td><kbd>G</kbd></td><td>Switch era: 1983 · Y2K · 2026</td></tr>
+          <tr><td><kbd>Esc</kbd></td><td>Pause</td></tr>
+        </table>
+        <div class="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M7 10v4M5 12h4M15 11h.01M18 13h.01"/></svg>
+          <span>On a phone or tablet, on-screen controls appear automatically. <b>Turn your device sideways</b>: the game plays in landscape.</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="final">
+  <div class="bg"></div>
+  <div class="wrap rv">
+    <h2>The vaults are waiting.</h2>
+    <p>Free to play, right here in your browser. No download, no sign-up, no internet needed.</p>
+    <div class="cta">
+      <a class="btn primary big launch" href="play.html">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>Launch game</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span><b>BULLION RUN 3D</b> · © 2026 · An original game. All art, levels, characters and sound made for this project.</span>
+    <span>Built with hand-written WebGL. No libraries, no tracking.</span>
+  </div>
+</footer>
+
+<script>
+(function () {
+  // first-time players start in the 2026 era shown on this page; returning players keep their saved style
+  var hasSave = false;
+  try { hasSave = !!localStorage.getItem('bullionrun3d.save.v1'); } catch (e) {}
+  if (!hasSave) [].forEach.call(document.querySelectorAll('a.launch'), function (a) { a.href = 'play.html?style=2026'; });
+
+  var nav = document.getElementById('nav');
+  function onScroll() { nav.classList.toggle('solid', window.scrollY > 40); }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  var els = document.querySelectorAll('.rv');
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+    }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+    [].forEach.call(els, function (el, i) { el.style.transitionDelay = (i % 3) * 0.08 + 's'; io.observe(el); });
+  } else [].forEach.call(els, function (el) { el.classList.add('in'); });
+})();
+</script>
 </body>
 </html>

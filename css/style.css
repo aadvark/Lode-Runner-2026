@@ -274,3 +274,13 @@ body { touch-action: none; -webkit-user-select: none; user-select: none; -webkit
   #stage.mine #touch .top .b:nth-child(4) { top: 144px; }
   #stage.mine #touch .top .b:nth-child(5) { top: 192px; }
 }
+
+/* landscape only on touch devices: cover the game while held upright */
+#rotate { display: none; position: fixed; inset: 0; z-index: 100; flex-direction: column; align-items: center; justify-content: center;
+  gap: 14px; padding: 32px; text-align: center; color: #F4EDE4; background: radial-gradient(ellipse at 50% 35%, #3a2a1c 0%, #120d0a 70%);
+  font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Roboto, Arial, sans-serif; touch-action: none; }
+#rotate svg { color: #F7B731; animation: rot-hint 2.4s ease-in-out infinite; }
+#rotate h2 { margin: 0; font-size: 22px; font-weight: 800; }
+#rotate p { margin: 0; max-width: 300px; font-size: 15px; line-height: 1.45; color: rgba(244, 237, 228, .72); }
+@keyframes rot-hint { 0%, 25% { transform: rotate(0); } 55%, 80% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+@media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }

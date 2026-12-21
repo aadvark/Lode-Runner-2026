@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
+<title>BULLION RUN 3D</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="gl"></canvas>
+  <canvas id="ui"></canvas>
+  <div id="touch">
+    <div class="pad">
+      <div class="b up" data-k="up">&#9650;</div>
+      <div class="b left" data-k="left">&#9664;</div>
+      <div class="b right" data-k="right">&#9654;</div>
+      <div class="b down" data-k="down">&#9660;</div>
+    </div>
+    <div class="digs">
+      <div class="b dig" data-k="digL">DIG<br>&#9664;</div>
+      <div class="b dig" data-k="digR">DIG<br>&#9654;</div>
+    </div>
+    <div class="top">
+      <div class="b small" data-k="rotL">&#8634;</div>
+      <div class="b small" data-k="rotR">&#8635;</div>
+      <div class="b small" data-k="cam">CAM</div>
+      <div class="b small" data-k="style">'83</div>
+      <div class="b small" data-k="pause">II</div>
+    </div>
+  </div>
+  <div id="nogl">
+    BULLION RUN 3D needs WebGL, which this browser has switched off.<br><br>
+    Try a current version of Chrome, Firefox, Edge or Safari, or enable hardware acceleration.
+  </div>
+</div>
+<div id="ui26"></div>
+<div id="rotate">
+  <svg viewBox="0 0 64 64" width="72" height="72" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="20" y="6" width="24" height="40" rx="4"/><path d="M29 40h6"/><path d="M10 50c4 6 12 9 20 8"/><path d="M26 54l4 4-4 4"/></svg>
+  <h2>Turn your device sideways</h2>
+  <p>BULLION RUN 3D plays in landscape. Rotate your phone or tablet to continue.</p>
+</div>
+<script src="js/core.js"></script>
+<script src="js/levels.js"></script>
+<script src="js/textures.js"></script>
+<script src="js/renderer.js"></script>
+<script src="js/font.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/input.js"></script>
+<script src="js/world.js"></script>
+<script src="js/mine.js"></script>
+<script src="js/ui2026.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
