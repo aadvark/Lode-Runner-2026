@@ -19,7 +19,10 @@ Press **G** (or use the Style control on the title screen, the pause menu or Opt
 touch button) to cycle 1983 → Y2K → 2026. Your choice is saved. Gameplay, levels and sound are
 identical in all three.
 
-**To play:** open `index.html` in any modern browser (Chrome, Firefox, Edge or Safari). It's the
+**Play online:** https://aadvark.github.io/lode-runner-2026/ (the landing page, with a Launch game
+button). The game itself is at https://aadvark.github.io/lode-runner-2026/play.html.
+
+**To play offline:** open `index.html` in any modern browser (Chrome, Firefox, Edge or Safari). It's the
 game's landing page: hit **Launch game**, or pick an era card to start in that style. You can also open
 `play.html` to go straight into the game. There is nothing to install, no build step and no internet
 connection needed. Everything (code, procedurally generated textures, models, sound synthesis,
