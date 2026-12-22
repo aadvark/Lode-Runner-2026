@@ -284,20 +284,23 @@
     return null;
   };
 
+  // why the last dig failed (for a hint): 'stone', 'blocked', 'nothing', or '' when there is no useful hint
   P.canDig = function (dir) {
     var p = this.player;
+    this.digWhy = '';
     if (p.falling || this.state !== 'play') return false;
     if (this.isBar(p.cx, p.cy) && !this.isLadder(p.cx, p.cy)) return false;
     if (Math.abs(p.oy) > 0.3) return false;
     var tx = p.cx + dir, ty = p.cy + 1;
-    if (tx < 0 || tx >= W || ty >= H) return false;
+    if (tx < 0 || tx >= W || ty >= H) { this.digWhy = 'nothing'; return false; }
     var t = this.raw(tx, ty);
     if (this.holeState[ty * W + tx] !== HS.NONE) return false;
-    if (!(t === T.BRICK || (t === T.SOLID && this.cheats.drill))) return false;
+    if (t === T.SOLID && !this.cheats.drill) { this.digWhy = 'stone'; return false; }
+    if (!(t === T.BRICK || (t === T.SOLID && this.cheats.drill))) { this.digWhy = 'nothing'; return false; }
     var above = this.eff(tx, p.cy);
-    if (above !== T.EMPTY) return false;
-    if (this.raw(tx, p.cy) === T.TRAP) return false;
-    if (this.goldMap[p.cy * W + tx]) return false;
+    if (above !== T.EMPTY) { this.digWhy = 'blocked'; return false; }
+    if (this.raw(tx, p.cy) === T.TRAP) { this.digWhy = 'blocked'; return false; }
+    if (this.goldMap[p.cy * W + tx]) { this.digWhy = 'blocked'; return false; }
     for (var i = 0; i < this.guards.length; i++) {
       var g = this.guards[i];
       if (!g.alive || g.spawnT > 0) continue;
@@ -308,7 +311,7 @@
 
   P.startDig = function (dir) {
     var p = this.player;
-    if (!this.canDig(dir)) { this.emit('digFail'); return false; }
+    if (!this.canDig(dir)) { this.emit('digFail', { why: this.digWhy, dir: dir }); return false; }
     var tx = p.cx + dir, ty = p.cy + 1;
     p.facing = dir;
     p.ox = 0; p.oy = 0;

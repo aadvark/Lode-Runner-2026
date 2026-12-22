@@ -219,6 +219,15 @@
     switch (name) {
       case 'fallStart': if (data && data.kind === 'player') Snd.startFall(); return;
       case 'land': if (data && data.kind === 'player') Snd.stopFall(); return;
+      case 'digFail':
+        Snd.play('digFail');
+        if (data && data.why && app.t - (app.digHintT || -9) > 2.5) {
+          app.digHintT = app.t;
+          toast({ stone: MINE ? 'GRANITE CAN\'T BE DUG - DIG THE SOFT EARTH BLOCKS' : 'STONE CAN\'T BE DUG - DIG THE BRICKS',
+                  blocked: 'CAN\'T DIG - THE SPACE BESIDE YOU MUST BE EMPTY',
+                  nothing: 'NOTHING TO DIG THERE - YOU DIG THE FLOOR BESIDE YOU' }[data.why], PAL.r);
+        }
+        return;
       case 'win': Snd.play('win'); return;
       case 'death': Snd.play('death'); return;
       default: Snd.play(name);
