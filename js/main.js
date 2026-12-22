@@ -624,13 +624,18 @@
     drawList(items, x, y, w - 20, lh);
     y += items.length * lh + 12;
     ctr('HI-SCORE ' + String(save.hi).padStart(7, '0'), y, PAL.Y, 1, PAL.K); y += 10;
+    var touch = Input.touchUsed(), fh = touch ? 23 : 45;
     if (MOD) {
-      var fg = uctx.createLinearGradient(0, uiH - 30, 0, uiH);
-      fg.addColorStop(0, 'rgba(4,8,18,0)'); fg.addColorStop(1, 'rgba(4,8,18,0.92)');
-      uctx.fillStyle = fg; uctx.fillRect(0, uiH - 30, uiW, 30);
-    } else { uctx.fillStyle = '#000'; uctx.fillRect(0, uiH - 23, uiW, 23); }
-    ctr('ENTER/CLICK TO SELECT  -  M: SOUND ' + onOff(save.sound) + '  -  G: STYLE', uiH - 20, PAL.L);
-    ctr(uiW >= 340 ? '(C) 2026  AN ORIGINAL GAME  -  NO JUMPING, ONLY DIGGING' : '(C) 2026  AN ORIGINAL GAME', uiH - 10, PAL.D);
+      var fg = uctx.createLinearGradient(0, uiH - fh - 8, 0, uiH);
+      fg.addColorStop(0, 'rgba(4,8,18,0)'); fg.addColorStop(0.3, 'rgba(4,8,18,0.85)'); fg.addColorStop(1, 'rgba(4,8,18,0.95)');
+      uctx.fillStyle = fg; uctx.fillRect(0, uiH - fh - 8, uiW, fh + 8);
+    } else { uctx.fillStyle = '#000'; uctx.fillRect(0, uiH - fh, uiW, fh); uctx.fillStyle = PAL.B; uctx.fillRect(0, uiH - fh, uiW, 1); }
+    if (!touch) {
+      ctr('HOW TO PLAY: TAKE ALL THE GOLD, CLIMB OUT THE TOP', uiH - 42, PAL.Y);
+      ctr('ARROWS/WASD RUN+CLIMB   Z/X DIG LEFT/RIGHT', uiH - 31, PAL.W);
+      ctr('Q/E CAMERA  TAB MAP  ESC PAUSE  H KEY GUIDE', uiH - 21, PAL.W);
+    }
+    ctr('ENTER/CLICK SELECT - G: STYLE - M: SOUND ' + onOff(save.sound), uiH - 10, PAL.L);
   }
 
   function drawLevels() {

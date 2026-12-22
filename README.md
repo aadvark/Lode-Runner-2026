@@ -66,7 +66,7 @@ Scoring: gold 250, trapping a sentinel 75, crushing one 75, clearing a vault 150
 | H | Show or hide the on-screen key guide |
 | `` ` `` (backquote) | Type a cheat code |
 
-The controls are shown on the card before every level, and a small key guide sits in the corner
+The controls are shown on the title screen (when playing with a keyboard), on the card before every level, and a small key guide sits in the corner
 during play (H hides or shows it; it can also be switched in Options). The full list is under
 **Controls & rules** on the title screen.
 

@@ -297,3 +297,15 @@ body { touch-action: none; -webkit-user-select: none; user-select: none; -webkit
 #ui26 .card.intro .ikeys { grid-template-columns: repeat(2, auto); justify-content: center; }
 #ui26 .keyguide { width: max-content; max-width: min(60em, calc(100% - 28px)); }
 #ui26 .hud .glass.keyguide { flex-direction: row; flex-wrap: wrap; align-items: center; }
+
+/* 2026 title: menu and a how-to-play card side by side */
+#ui26 .title:has(.title-row) { width: min(96vw, 58em); }
+#ui26 .title-row { display: grid; grid-template-columns: minmax(0, 30em) minmax(0, 24em); gap: 1.1em; align-items: stretch; justify-content: center; width: 100%; }
+#ui26 .howto { padding: 1.1em 1.3em; display: flex; flex-direction: column; gap: .7em; font-size: .92em; }
+#ui26 .howto h3 { margin: 0; display: flex; align-items: center; gap: .5em; font-size: 1.1em; color: #FFD97A; }
+#ui26 .howto h3 svg, #ui26 .howto .mouse svg { width: 1.2em; height: 1.2em; }
+#ui26 .howto .goal { margin: 0; color: rgba(244, 237, 228, .85); line-height: 1.45; }
+#ui26 .howto .krows { display: grid; gap: .45em; }
+#ui26 .howto .kr { display: grid; grid-template-columns: 8.2em 1fr; align-items: center; gap: .6em; color: rgba(244, 237, 228, .82); }
+#ui26 .howto .mouse { margin: auto 0 0; display: flex; align-items: center; gap: .5em; color: rgba(244, 237, 228, .62); font-size: .92em; }
+@media (max-width: 980px) { #ui26 .title-row { grid-template-columns: minmax(0, 30em); } #ui26 .howto { display: none; } }

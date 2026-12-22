@@ -136,13 +136,24 @@
   function kbd(s) { return s.split(' ').map(function (k) { return '<kbd>' + esc(k) + '</kbd>'; }).join(''); }
 
   // ------------------------------------------------------------------ screens
+  // shown on the title screen when playing with a keyboard
+  function howTo() {
+    var rows = [['← → ↑ ↓', 'Run, climb and hang (or WASD)'], ['Z X', 'Dig down-left / down-right'], ['Space', 'Dig the way you face'],
+      ['Q E', 'Turn the camera'], ['Tab', 'Whole-vault view'], ['Esc', 'Pause'], ['H', 'Show / hide key guide']];
+    return '<div class="card howto"><h3>' + IC.keys + 'How to play</h3>' +
+      '<p class="goal">Take every nugget, trap the robots in holes, then climb the escape ladder out the top.</p>' +
+      '<div class="krows">' + rows.map(function (r) { return '<div class="kr"><span class="ks">' + kbd(r[0]) + '</span><span>' + esc(r[1]) + '</span></div>'; }).join('') + '</div>' +
+      '<p class="mouse">' + IC.mouse + 'Mouse: drag to turn, left / right click to dig</p></div>';
+  }
+
   function title() {
     var a = api.app, s = api.save;
     return '<div class="title">' +
       '<div class="brand"><div class="eyebrow">A descent into the sunken vaults</div>' +
       '<h1><span class="w1">Bullion</span><span class="w2">Run</span><span class="tag3d">3D</span></h1>' +
       '<div class="by">Dig. Trap. Escape. &nbsp;·&nbsp; 20 hand-built vaults</div></div>' +
-      '<div class="card menu-card">' + menuList(api.items()) + '</div>' +
+      (api.touch() ? '<div class="card menu-card">' + menuList(api.items()) + '</div>'
+        : '<div class="title-row"><div class="card menu-card">' + menuList(api.items()) + '</div>' + howTo() + '</div>') +
       '<div class="chips"><span class="chip">' + IC.trophy + ' Best <b>' + num(s.hi) + '</b></span><span class="chip">' + IC.grid + ' Vaults open <b>' + s.unlocked + ' / ' + api.LEVELS.length + '</b></span></div>' +
       '</div>' +
       '<footer class="hints">' + kbd('↑ ↓') + ' Navigate ' + kbd('Enter') + ' Select ' + kbd('G') + ' Style ' + kbd('M') + ' Sound ' + (s.sound ? 'on' : 'off') + '<span class="copy">© 2026 · An original game</span></footer>';
