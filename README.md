@@ -22,6 +22,11 @@ identical in all three.
 **Play online:** https://aadvark.github.io/Lode-Runner-2026/ (the landing page, with a Launch game
 button). The game itself is at https://aadvark.github.io/Lode-Runner-2026/play.html.
 
+**Android app:** download [BullionRun3D.apk](https://github.com/aadvark/Lode-Runner-2026/releases/latest/download/BullionRun3D.apk) on your phone and open it (allow installing from
+this source if Android asks). It's the same game, fully offline, full screen and locked to landscape. The back
+button pauses, and closes the app from the title screen. The APK is rebuilt automatically by GitHub Actions
+(`.github/workflows/android.yml`) whenever `main` changes; the Android project is in `android/`.
+
 **To play offline:** open `index.html` in any modern browser (Chrome, Firefox, Edge or Safari). It's the
 game's landing page: hit **Launch game**, or pick an era card to start in that style. You can also open
 `play.html` to go straight into the game. There is nothing to install, no build step and no internet
@@ -126,7 +131,9 @@ The tools need Node.js but the game does not.
 ```
 index.html        landing page: intro, the three eras, features, gallery and Launch button (open this)
 play.html         the game itself (play.html?style=1983|y2k|2026 picks a style)
-assets/           screenshots used by the landing page
+assets/           screenshots and app icon used by the landing page
+android/          Android app project: a full-screen WebView that bundles the game (built into an APK by CI)
+.github/workflows/android.yml   builds the APK and publishes it to the "android-latest" release
 css/style.css     layout, pixelated scaling, touch buttons, 2026 glass interface
 js/core.js        game rules, physics, holes, sentinel AI (no browser APIs: also runs in Node)
 js/levels.js      the 20 level maps
