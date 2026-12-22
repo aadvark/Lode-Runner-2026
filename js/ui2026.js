@@ -168,7 +168,7 @@
     ['Space', 'Dig the way you are facing'],
     ['Q E', 'Turn the camera'], ['R F', 'Tilt the camera'], ['− =', 'Zoom (or mouse wheel)'],
     ['Tab', 'Tactical view of the whole vault (or C)'], ['V', 'Reset the camera'],
-    ['G', 'Switch style: 1983 · Y2K · 2026'], ['M', 'Sound on / off'], ['Esc', 'Pause (or P)'], ['`', 'Type a cheat code']
+    ['G', 'Switch style: 1983 · Y2K · 2026'], ['M', 'Sound on / off'], ['H', 'Show / hide the key guide'], ['Esc', 'Pause (or P)'], ['`', 'Type a cheat code']
   ];
   function controls() {
     var h = '<div class="page controls">' + header('Controls & rules', 'No jumping — only digging') + '<div class="cols"><div class="card"><h3>' + IC.keys + 'Keyboard</h3><div class="krows">';
@@ -207,6 +207,11 @@
     return '<div class="modal soft"><div class="card intro"><div class="eyebrow">Vault ' + String(a.level + 1).padStart(2, '0') + ' of ' + api.LEVELS.length + '</div><h2 class="big">' + esc(sentence(L.name)) + '</h2>' +
       '<img class="imap" src="' + miniMap(a.level) + '" alt="">' +
       '<div class="stats"><span>' + IC.nugget + '<b>' + g.goldTotal + '</b> nuggets</span><span>' + IC.robot + '<b>' + g.guards.length + '</b> robots</span><span>' + IC.helmet + '<b>' + (api.cheats.infiniteLives ? '∞' : a.lives) + '</b> lives</span></div>' +
+      '<p class="goal">Take every nugget, then climb the escape ladder out the top.</p>' +
+      (api.touch()
+        ? '<div class="ikeys"><span>' + kbd('◀ ▶ ▲ ▼') + 'Run &amp; climb</span><span>' + kbd('DIG') + 'Dig left / right</span><span>' + kbd('Drag') + 'Turn camera</span></div>'
+        : '<div class="ikeys"><span>' + kbd('← → ↑ ↓') + 'Run &amp; climb</span><span>' + kbd('Z X') + 'Dig left / right</span><span>' + kbd('Q E') + 'Turn camera</span>' +
+          '<span>' + kbd('Tab') + 'Whole-vault view</span><span>' + kbd('Esc') + 'Pause</span><span>' + kbd('H') + 'Key guide</span></div>') +
       '<div class="btn primary" data-act="start">' + IC.play + 'Start</div><p class="dim pulse">' + (api.touch() ? 'Tap to begin' : 'Press any key to begin') + '</p></div></div>';
   }
   function over(win) {
@@ -231,7 +236,9 @@
       '<div class="glass gold' + (g.exitOpen ? ' open' : '') + '">' + IC.nugget + (g.exitOpen ? '<b>Exit open</b>' : '<b>' + left + '</b><span class="lbl">left</span>') +
       '<div class="bar"><i style="width:' + (g.exitOpen ? 100 : pct) + '%"></i></div></div>' +
       (api.anyCheat() ? '<div class="glass cheat">' + IC.spark + 'Cheats on</div>' : '') +
-      (scr === 'play' ? '<div class="glass pbtn" data-act="pause">' + IC.pause + '</div>' : '') + '</div>';
+      (scr === 'play' ? '<div class="glass pbtn" data-act="pause">' + IC.pause + '</div>' : '') + '</div>' +
+      (scr === 'play' && api.save.keyGuide && !api.touch() && !api.cheats.freecam ? '<div class="glass keyguide">' +
+        [['← → ↑ ↓', 'Move'], ['Z X', 'Dig'], ['Q E', 'Camera'], ['Tab', 'Map'], ['Esc', 'Pause'], ['H', 'Hide']].map(function (k) { return '<span>' + kbd(k[0]) + k[1] + '</span>'; }).join('') + '</div>' : '');
   }
   function banner(scr) {
     var g = api.app.game;

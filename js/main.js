@@ -10,7 +10,7 @@
   var save = (function () {
     var s = {};
     try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') || {}; } catch (e) { s = {}; }
-    var d = { unlocked: 1, hi: 0, sound: true, pix: 2, sens: 3, invert: false, touch: 'auto', lastLevel: 0, seeThrough: true, best: {}, skin: '1983' };
+    var d = { unlocked: 1, hi: 0, sound: true, pix: 2, sens: 3, invert: false, touch: 'auto', lastLevel: 0, seeThrough: true, best: {}, skin: '1983', keyGuide: true };
     for (var k in d) if (s[k] === undefined) s[k] = d[k];
     return s;
   })();
@@ -336,6 +336,7 @@
         { label: (MOD ? 'RESOLUTION: ' + ['', 'FAST', 'BALANCED', 'SHARP'][save.pix] : 'PIXELS: ' + ['', 'CHUNKY', 'NORMAL', 'FINE'][save.pix]), fn: function (d) { save.pix = ((save.pix - 1 + (d || 1) + 3) % 3) + 1; persist(); resize(); }, adj: true },
         { label: 'MOUSE/TOUCH TURN SPEED: ' + save.sens, fn: function (d) { save.sens = ((save.sens - 1 + (d || 1) + 5) % 5) + 1; persist(); }, adj: true },
         { label: 'INVERT TILT: ' + onOff(save.invert), fn: function () { save.invert = !save.invert; persist(); }, adj: true },
+        { label: 'KEY GUIDE: ' + onOff(save.keyGuide), fn: function () { save.keyGuide = !save.keyGuide; persist(); }, adj: true },
         { label: 'SEE-THROUGH WALLS: ' + onOff(save.seeThrough), fn: function () { save.seeThrough = !save.seeThrough; persist(); }, adj: true },
         { label: 'TOUCH CONTROLS: ' + save.touch.toUpperCase(), fn: function (d) { var o = ['auto', 'on', 'off']; save.touch = o[(o.indexOf(save.touch) + (d || 1) + 3) % 3]; persist(); }, adj: true },
         { label: 'TOGGLE FULL SCREEN', fn: function () { toggleFullscreen(); } },
@@ -761,13 +762,36 @@
   }
 
   function drawIntro() {
-    var g = app.game, L = LEVELS[app.level];
-    var w = 230, h = 70, x = Math.round(uiW / 2 - w / 2), y = Math.round(uiH * 0.3 - h / 2);
+    var g = app.game, L = LEVELS[app.level], touch = Input.touchUsed();
+    var w = Math.min(uiW - 8, 300), h = 112, x = Math.round(uiW / 2 - w / 2), y = Math.round(uiH * 0.42 - h / 2);
     panel(x, y, w, h, PAL.b);
     ctr('LEVEL ' + String(app.level + 1).padStart(2, '0'), y + 8, PAL.Y, 2, PAL.N);
     ctr(L.name, y + 28, PAL.W);
     ctr('GOLD ' + g.goldTotal + '    SENTINELS ' + g.guards.length + '    MEN ' + (cheats.infiniteLives ? '**' : app.lives), y + 41, PAL.c);
-    if (blink(2)) ctr(Input.touchUsed() ? 'TAP TO START' : 'PRESS ANY KEY TO START', y + 55, PAL.g);
+    ctr('TAKE ALL THE GOLD, THEN CLIMB OUT THE TOP', y + 56, PAL.g);
+    if (touch) {
+      ctr('PAD: RUN AND CLIMB    DIG BUTTONS: DIG', y + 69, PAL.L);
+      ctr('DRAG TO TURN THE CAMERA    II: PAUSE', y + 80, PAL.L);
+    } else {
+      ctr('ARROWS/WASD RUN+CLIMB   Z/X DIG LEFT/RIGHT', y + 69, PAL.L);
+      ctr('Q/E CAMERA  TAB MAP  ESC PAUSE  H KEYS', y + 80, PAL.L);
+    }
+    if (blink(2)) ctr(touch ? 'TAP TO START' : 'PRESS ANY KEY TO START', y + 97, PAL.W);
+  }
+
+  // compact key guide shown during play (H toggles it)
+  var GUIDE = [['ARROWS', 'MOVE'], ['Z X', 'DIG'], ['Q E', 'TURN'], ['TAB', 'MAP'], ['ESC', 'PAUSE'], ['H', 'HIDE']];
+  function drawKeyGuide() {
+    if (!save.keyGuide || Input.touchUsed()) return;
+    var ls = MOD ? 0.62 : 1, x = 4, y = uiH - (MOD ? 26 : 22), lines = [[], []];
+    GUIDE.forEach(function (k, i) { lines[i < 3 ? 0 : 1].push(k); });
+    lines.forEach(function (ln, r) {
+      var xx = x, yy = y - (1 - r) * 9;
+      ln.forEach(function (k) {
+        Font.draw(uctx, k[0], xx, yy, MOD ? '#6FE9FF' : PAL.Y, ls); xx += Font.width(k[0], ls) + 3;
+        Font.draw(uctx, k[1], xx, yy, MOD ? '#B8C6E0' : PAL.L, ls); xx += Font.width(k[1], ls) + 7;
+      });
+    });
   }
 
   function drawOver(title, sub) {
@@ -826,6 +850,7 @@
     app.t += dt;
     if (Input.hit(['KeyM']) && app.screen !== 'code') { save.sound = !save.sound; Snd.setEnabled(save.sound); persist(); toast('SOUND ' + onOff(save.sound), PAL.c); }
     if ((Input.hit(['KeyG']) && app.screen !== 'code') || Input.hit(['__style'])) toggleSkin(1);
+    if (Input.hit(['KeyH']) && app.screen !== 'code') { save.keyGuide = !save.keyGuide; persist(); toast('KEY GUIDE ' + onOff(save.keyGuide) + (save.keyGuide ? '' : ' (H TO SHOW)'), PAL.c); }
 
     if (portraitMQ.matches && app.screen === 'play') { app.screen = 'pause'; app.sel = 0; app.back = []; Snd.stopFall(); }
     var g = app.game, scr = app.screen;
@@ -908,6 +933,7 @@
       case 'victory': drawOver('VICTORY!', 'ALL 20 VAULTS EMPTIED'); break;
     }
     if (!MINE && g && scr !== 'title' && scr !== 'levels') scoreBar();
+    if (!MINE && scr === 'play' && g && !cheats.freecam) drawKeyGuide();
     if (!MINE && scr === 'play' && g) {
       if (g.exitOpen && g.state === 'play' && blink(2)) ctr('CLIMB TO THE TOP!', 6 + app.toasts.length * 10, PAL.g, 1, PAL.K);
       if (cheats.freecam) txt('FREE CAMERA', 4, 4, PAL.m);

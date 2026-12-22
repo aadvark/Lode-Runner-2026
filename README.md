@@ -63,7 +63,12 @@ Scoring: gold 250, trapping a sentinel 75, crushing one 75, clearing a vault 150
 | Esc or P | Pause menu |
 | M | Sound on/off |
 | G | Cycle the visual style: 1983, Y2K, 2026 |
+| H | Show or hide the on-screen key guide |
 | `` ` `` (backquote) | Type a cheat code |
+
+The controls are shown on the card before every level, and a small key guide sits in the corner
+during play (H hides or shows it; it can also be switched in Options). The full list is under
+**Controls & rules** on the title screen.
 
 **Mouse:** drag to turn the camera, left click digs left, right click digs right.
 

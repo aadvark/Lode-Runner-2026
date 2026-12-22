@@ -284,3 +284,16 @@ body { touch-action: none; -webkit-user-select: none; user-select: none; -webkit
 #rotate p { margin: 0; max-width: 300px; font-size: 15px; line-height: 1.45; color: rgba(244, 237, 228, .72); }
 @keyframes rot-hint { 0%, 25% { transform: rotate(0); } 55%, 80% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
 @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
+
+/* 2026: controls on the level card and the in-play key guide */
+#ui26 .card.intro .goal { margin: .2em 0 0; color: #FFD97A; font-weight: 600; text-align: center; }
+#ui26 .ikeys { display: grid; grid-template-columns: repeat(3, auto); gap: .5em 1.2em; justify-content: center; font-size: .86em; color: rgba(244, 237, 228, .8); margin: .2em 0 .4em; }
+#ui26 .ikeys span, #ui26 .keyguide span { display: inline-flex; align-items: center; gap: .35em; white-space: nowrap; }
+#ui26 .keyguide { position: absolute; left: max(14px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom));
+  display: flex; flex-wrap: wrap; gap: .4em 1em; padding: .55em .9em; font-size: .78em; color: rgba(244, 237, 228, .78); max-width: calc(100% - 28px); }
+#ui26 .keyguide kbd { font-size: .9em; }
+@media (max-width: 700px) { #ui26 .ikeys { grid-template-columns: repeat(2, auto); } }
+#ui26 .card.intro { width: min(92vw, 34em); }
+#ui26 .card.intro .ikeys { grid-template-columns: repeat(2, auto); justify-content: center; }
+#ui26 .keyguide { width: max-content; max-width: min(60em, calc(100% - 28px)); }
+#ui26 .hud .glass.keyguide { flex-direction: row; flex-wrap: wrap; align-items: center; }
