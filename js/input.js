@@ -27,8 +27,20 @@
     return [(cx - r.left) / r.width * uiCanvas.width / uiScale, (cy - r.top) / r.height * uiCanvas.height / uiScale];
   }
 
+  // a thumb that just misses an on-screen pad or dig button must not grab the camera
+  var touchBox = null;
+  function nearTouchButtons(x, y) {
+    if (!touchBox || touchBox.style.display === 'none') return false;
+    var zones = touchBox.querySelectorAll('.pad, .digs'), m = 56;
+    for (var i = 0; i < zones.length; i++) {
+      var r = zones[i].getBoundingClientRect();
+      if (r.width && x > r.left - m && x < r.right + m && y > r.top - m && y < r.bottom + m) return true;
+    }
+    return false;
+  }
   function onPointerDown(e) {
     listeners.forEach(function (f) { f(); });
+    if (e.pointerType === 'touch' && nearTouchButtons(e.clientX, e.clientY)) { touchUsed = true; e.preventDefault(); return; }
     if (e.pointerType === 'touch') touchUsed = true;
     pointers[e.pointerId] = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, button: e.button, drag: false, type: e.pointerType };
     var ids = Object.keys(pointers);
@@ -114,7 +126,7 @@
     surface.addEventListener('pointercancel', onPointerUp);
     surface.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     surface.addEventListener('wheel', function (e) { mouse.wheel += e.deltaY > 0 ? 1 : -1; e.preventDefault(); }, { passive: false });
-    if (touchContainer) bindTouchButtons(touchContainer);
+    if (touchContainer) { touchBox = touchContainer; bindTouchButtons(touchContainer); }
   }
 
   function any(list) { for (var i = 0; i < list.length; i++) if (keys[list[i]]) return true; return false; }

@@ -140,7 +140,13 @@
       } else if (mode === 'tactical') {
         cam.tyaw += dyaw; cam.tpitch = Math.max(-0.3, Math.min(1.35, cam.tpitch + dpitch)); cam.tzoom = Math.max(0.45, Math.min(1.6, cam.tzoom + dz * 0.04));
       } else {
-        cam.yaw += dyaw; cam.pitch = Math.max(-0.35, Math.min(1.35, cam.pitch + dpitch)); cam.dist = Math.max(3, Math.min(18, cam.dist + dz));
+        var tch = Input.touchUsed();                   // touch: gentler limits so a stray swipe can't bury the view
+        cam.yaw += dyaw; cam.pitch = Math.max(-0.35, Math.min(tch ? 0.9 : 1.35, cam.pitch + dpitch)); cam.dist = Math.max(tch ? 4.5 : 3, Math.min(tch ? 12 : 18, cam.dist + dz));
+        if (rot || tilt || zoom || m.dx || m.dy || m.wheel) app.camT = app.t;
+        else if (tch && app.t - (app.camT || 0) > 3) {  // touch: drift back to the normal angle and distance when left alone
+          var kk = 1 - Math.exp(-dt * 1.6);
+          cam.pitch += (0.3 - cam.pitch) * kk; cam.dist += (6.5 - cam.dist) * kk;
+        }
       }
     }
     var eye, look, k = 7;
