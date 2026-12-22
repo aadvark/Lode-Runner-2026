@@ -70,6 +70,9 @@ The controls are shown on the title screen (when playing with a keyboard), on th
 during play (H hides or shows it; it can also be switched in Options). The full list is under
 **Controls & rules** on the title screen.
 
+**Game speed:** Options has Slow (60%), Normal (75%, the default) and Fast (100%, the original pace).
+It slows everything evenly (you, the sentinels and how long holes stay open), so every vault plays the same, just calmer.
+
 **Mouse:** drag to turn the camera, left click digs left, right click digs right.
 
 **Touch (landscape):** an on-screen pad, dig buttons and camera buttons appear automatically on touch screens.

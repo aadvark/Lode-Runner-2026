@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   var W = Core.W, H = Core.H, STEP = 1 / 60;
+  var GAME_SPEED = { slow: 0.6, normal: 0.75, fast: 1.0 }, SPEEDS = ['slow', 'normal', 'fast'];
   var LEVELS = window.LEVELS;
   var PAL = Tex.PAL;
 
@@ -10,7 +11,7 @@
   var save = (function () {
     var s = {};
     try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') || {}; } catch (e) { s = {}; }
-    var d = { unlocked: 1, hi: 0, sound: true, pix: 2, sens: 3, invert: false, touch: 'auto', lastLevel: 0, seeThrough: true, best: {}, skin: '1983', keyGuide: true };
+    var d = { unlocked: 1, hi: 0, sound: true, pix: 2, sens: 3, invert: false, touch: 'auto', lastLevel: 0, seeThrough: true, best: {}, skin: '1983', keyGuide: true, speed: 'normal' };
     for (var k in d) if (s[k] === undefined) s[k] = d[k];
     return s;
   })();
@@ -351,6 +352,7 @@
         { label: (MOD ? 'RESOLUTION: ' + ['', 'FAST', 'BALANCED', 'SHARP'][save.pix] : 'PIXELS: ' + ['', 'CHUNKY', 'NORMAL', 'FINE'][save.pix]), fn: function (d) { save.pix = ((save.pix - 1 + (d || 1) + 3) % 3) + 1; persist(); resize(); }, adj: true },
         { label: 'MOUSE/TOUCH TURN SPEED: ' + save.sens, fn: function (d) { save.sens = ((save.sens - 1 + (d || 1) + 5) % 5) + 1; persist(); }, adj: true },
         { label: 'INVERT TILT: ' + onOff(save.invert), fn: function () { save.invert = !save.invert; persist(); }, adj: true },
+        { label: 'GAME SPEED: ' + save.speed.toUpperCase(), fn: function (d) { save.speed = SPEEDS[(SPEEDS.indexOf(save.speed) + (d || 1) + 3) % 3]; persist(); }, adj: true },
         { label: 'KEY GUIDE: ' + onOff(save.keyGuide), fn: function () { save.keyGuide = !save.keyGuide; persist(); }, adj: true },
         { label: 'SEE-THROUGH WALLS: ' + onOff(save.seeThrough), fn: function () { save.seeThrough = !save.seeThrough; persist(); }, adj: true },
         { label: 'TOUCH CONTROLS: ' + save.touch.toUpperCase(), fn: function (d) { var o = ['auto', 'on', 'off']; save.touch = o[(o.indexOf(save.touch) + (d || 1) + 3) % 3]; persist(); }, adj: true },
@@ -442,7 +444,7 @@
     if (Input.hit(['Tab', 'KeyC']) || Input.hit(['__cam'])) { cam.mode = cam.mode === 'tactical' ? 'shoulder' : 'tactical'; toast(cam.mode === 'tactical' ? 'TACTICAL VIEW' : 'SHOULDER VIEW', PAL.c); }
     if (Input.hit(['KeyV'])) { resetCam(); toast('CAMERA RESET', PAL.c); }
     var inp = gameInput();
-    app.acc = Math.min(app.acc + dt, 0.25);
+    app.acc = Math.min(app.acc + dt * (GAME_SPEED[save.speed] || 0.75), 0.25);   // game speed scales the whole simulation evenly
     while (app.acc >= STEP) {
       app.acc -= STEP;
       g.update(STEP, inp);
