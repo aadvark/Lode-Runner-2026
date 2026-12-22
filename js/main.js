@@ -844,6 +844,28 @@
   var last = performance.now();
   applySkin();
 
+  // iOS Safari ignores user-scalable=no: block double-tap and pinch zoom ourselves, and undo any zoom that slips through
+  (function () {
+    var lastEnd = 0, vp = document.querySelector('meta[name=viewport]');
+    function unzoom() {
+      if (!vp || !window.visualViewport || window.visualViewport.scale <= 1.01) return;
+      var c = vp.getAttribute('content'); vp.setAttribute('content', c + ', minimum-scale=1'); setTimeout(function () { vp.setAttribute('content', c); }, 50);
+    }
+    document.addEventListener('touchend', function (e) {
+      var now = Date.now();
+      if (now - lastEnd < 350 && e.cancelable) {
+        e.preventDefault();                                      // stops the double-tap zoom...
+        var t = e.target && e.target.closest && e.target.closest('[data-act]');
+        if (t) t.click();                                        // ...but still counts the second tap on a button
+      }
+      lastEnd = now;
+      setTimeout(unzoom, 400);
+    }, { passive: false });
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (n) { document.addEventListener(n, function (e) { e.preventDefault(); }, { passive: false }); });
+    document.addEventListener('dblclick', function (e) { e.preventDefault(); }, { passive: false });
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { setTimeout(unzoom, 300); });
+  })();
+
   // landscape only on touch devices: pause while upright, and on the first tap try to
   // go full screen and lock the orientation (only some browsers allow the lock)
   var portraitMQ = window.matchMedia ? window.matchMedia('(orientation: portrait) and (pointer: coarse)') : { matches: false };

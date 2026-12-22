@@ -216,14 +216,14 @@
   function intro() {
     var a = api.app, g = a.game, L = api.LEVELS[a.level];
     return '<div class="modal soft"><div class="card intro"><div class="eyebrow">Vault ' + String(a.level + 1).padStart(2, '0') + ' of ' + api.LEVELS.length + '</div><h2 class="big">' + esc(sentence(L.name)) + '</h2>' +
-      '<img class="imap" src="' + miniMap(a.level) + '" alt="">' +
+      '<div class="ibody"><img class="imap" src="' + miniMap(a.level) + '" alt=""><div class="iside">' +
       '<div class="stats"><span>' + IC.nugget + '<b>' + g.goldTotal + '</b> nuggets</span><span>' + IC.robot + '<b>' + g.guards.length + '</b> robots</span><span>' + IC.helmet + '<b>' + (api.cheats.infiniteLives ? '∞' : a.lives) + '</b> lives</span></div>' +
       '<p class="goal">Take every nugget, then climb the escape ladder out the top.</p>' +
       (api.touch()
         ? '<div class="ikeys"><span>' + kbd('◀ ▶ ▲ ▼') + 'Run &amp; climb</span><span>' + kbd('DIG') + 'Dig left / right</span><span>' + kbd('Drag') + 'Turn camera</span></div>'
         : '<div class="ikeys"><span>' + kbd('← → ↑ ↓') + 'Run &amp; climb</span><span>' + kbd('Z X') + 'Dig left / right</span><span>' + kbd('Q E') + 'Turn camera</span>' +
           '<span>' + kbd('Tab') + 'Whole-vault view</span><span>' + kbd('Esc') + 'Pause</span><span>' + kbd('H') + 'Key guide</span></div>') +
-      '<div class="btn primary" data-act="start">' + IC.play + 'Start</div><p class="dim pulse">' + (api.touch() ? 'Tap to begin' : 'Press any key to begin') + '</p></div></div>';
+      '<div class="btn primary" data-act="start">' + IC.play + 'Start</div><p class="dim pulse">' + (api.touch() ? 'Tap to begin' : 'Press any key to begin') + '</p></div></div></div></div>';
   }
   function over(win) {
     var a = api.app, s = api.save, best = a.score > 0 && a.score >= s.hi && a.score > a.startHi;

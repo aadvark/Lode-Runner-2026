@@ -5,6 +5,8 @@
   var mouse = { dx: 0, dy: 0, wheel: 0, clicks: [], moveX: -1, moveY: -1, moved: false };
   var touch = { left: false, right: false, up: false, down: false, digL: false, digR: false, digLHit: false, digRHit: false };
   var touchUsed = false;
+  // phones and tablets: touch is the main input even before the first touch lands on the game
+  var coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(any-pointer: fine)').matches);
   var surface = null, uiCanvas = null, uiScale = 1;
   var pointers = {}, pinchDist = 0;
   var listeners = [];
@@ -127,7 +129,7 @@
   root.Input = {
     init: init, any: any, hit: hit, keys: function () { return keys; }, typed: function () { return typed; },
     mouse: mouse, touch: touch, endFrame: endFrame,
-    touchUsed: function () { return touchUsed; },
+    touchUsed: function () { return touchUsed || coarse; },
     onActivity: function (f) { listeners.push(f); },
     anyHit: function () { for (var k in hits) if (hits[k]) return true; return mouse.clicks.length > 0 || touch.digLHit || touch.digRHit; },
     clearKeys: function () { keys = {}; hits = {}; },
