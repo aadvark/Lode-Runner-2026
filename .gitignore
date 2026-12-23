@@ -1,0 +1,5 @@
+# signing keys and Play credentials must never be committed
+*.jks
+*.keystore
+*.p12
+play-service-account*.json

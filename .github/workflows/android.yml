@@ -1,4 +1,10 @@
-name: Build Android APK
+name: Build Android app
+
+# Every push to main builds:
+#  - BullionRun3D.apk  (debug-signed, for sideloading) -> "android-latest" release
+#  - BullionRun3D.aab  (Play Store bundle, signed with YOUR upload key) -> workflow artifact + release
+#    only when the upload-key secrets exist (see PLAY_STORE.md)
+#  - and, if PLAY_SERVICE_ACCOUNT_JSON exists, uploads the bundle to Play's internal testing track as a draft
 
 on:
   push:
@@ -9,8 +15,13 @@ permissions:
   contents: write
 
 jobs:
-  apk:
+  android:
     runs-on: ubuntu-latest
+    env:
+      HAS_UPLOAD_KEY: ${{ secrets.UPLOAD_KEYSTORE_BASE64 != '' }}
+      HAS_PLAY_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+      # Play requires a higher versionCode for every upload: the workflow run number always increases
+      VERSION_CODE: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
 
@@ -21,28 +32,68 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.7'
+          gradle-version: '8.13'
 
-      - name: Build APK
-        run: gradle -p android assembleDebug --no-daemon
+      - name: Version
+        run: echo "VERSION_NAME=1.0.${VERSION_CODE}" >> "$GITHUB_ENV"
 
-      - name: Name the APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk BullionRun3D.apk
+      - name: Build sideload APK (debug-signed)
+        run: gradle -p android assembleDebug --no-daemon -PversionCode=$VERSION_CODE -PversionName=$VERSION_NAME
+
+      - name: Restore the Play upload key
+        if: env.HAS_UPLOAD_KEY == 'true'
+        env:
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+        run: echo "$UPLOAD_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+
+      - name: Build Play Store bundle (AAB, signed with the upload key)
+        if: env.HAS_UPLOAD_KEY == 'true'
+        env:
+          BR_UPLOAD_KEYSTORE: ${{ runner.temp }}/upload.jks
+          BR_UPLOAD_STORE_PASSWORD: ${{ secrets.UPLOAD_STORE_PASSWORD }}
+          BR_UPLOAD_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+          BR_UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+        run: gradle -p android bundleRelease --no-daemon -PversionCode=$VERSION_CODE -PversionName=$VERSION_NAME
+
+      - name: Check the Play bundle builds (unsigned, not published; until the upload key is added)
+        if: env.HAS_UPLOAD_KEY != 'true'
+        run: gradle -p android bundleRelease --no-daemon -PversionCode=$VERSION_CODE -PversionName=$VERSION_NAME
+
+      - name: Collect outputs
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/debug/app-debug.apk out/BullionRun3D.apk
+          if [ "$HAS_UPLOAD_KEY" = "true" ] && [ -f android/app/build/outputs/bundle/release/app-release.aab ]; then
+            cp android/app/build/outputs/bundle/release/app-release.aab out/BullionRun3D.aab
+          fi
+          rm -f "$RUNNER_TEMP/upload.jks"
+          ls -la out
 
       - uses: actions/upload-artifact@v4
         with:
-          name: BullionRun3D-apk
-          path: BullionRun3D.apk
+          name: BullionRun3D-android-${{ env.VERSION_NAME }}
+          path: out/*
 
-      # keeps one always-current download: .../releases/latest/download/BullionRun3D.apk
+      # one always-current download: .../releases/latest/download/BullionRun3D.apk (and .aab once signed)
       - name: Publish to the "Android app" release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-latest
           name: Android app (latest build)
           body: |
-            BULLION RUN 3D for Android, built automatically from the latest code on main.
-            Download BullionRun3D.apk on your phone, open it, and allow installing from this source if Android asks.
+            BULLION RUN 3D for Android, built automatically from the latest code on main (version ${{ env.VERSION_NAME }}).
+            BullionRun3D.apk: download on your phone, open it, and allow installing from this source if Android asks.
+            BullionRun3D.aab (when present): the signed bundle to upload to Google Play Console.
             The app plays fully offline, in landscape.
-          files: BullionRun3D.apk
+          files: out/*
           make_latest: true
+
+      - name: Upload to Google Play (internal testing, draft)
+        if: env.HAS_UPLOAD_KEY == 'true' && env.HAS_PLAY_ACCOUNT == 'true'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: io.github.bullionrun3d
+          releaseFiles: out/BullionRun3D.aab
+          track: internal
+          status: draft

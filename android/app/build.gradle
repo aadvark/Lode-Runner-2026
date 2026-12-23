@@ -1,14 +1,39 @@
 plugins { id 'com.android.application' }
 
+// Release signing uses the Play upload key, supplied only through environment variables
+// (GitHub Actions secrets). Nothing secret is ever stored in this repository.
+def ks = System.getenv('BR_UPLOAD_KEYSTORE')
+def hasUploadKey = ks != null && file(ks).exists()
+
+// Play needs a higher versionCode for every upload: CI passes the build number
+def vCode = (project.findProperty('versionCode') ?: '1') as int
+def vName = (project.findProperty('versionName') ?: '1.0') as String
+
 android {
     namespace 'io.github.bullionrun'
-    compileSdk 34
+    compileSdk 36
     defaultConfig {
         applicationId 'io.github.bullionrun3d'
         minSdk 24
-        targetSdk 34
-        versionCode 1
-        versionName '1.0'
+        targetSdk 36
+        versionCode vCode
+        versionName vName
+    }
+    signingConfigs {
+        if (hasUploadKey) {
+            upload {
+                storeFile file(ks)
+                storePassword System.getenv('BR_UPLOAD_STORE_PASSWORD')
+                keyAlias System.getenv('BR_UPLOAD_KEY_ALIAS')
+                keyPassword System.getenv('BR_UPLOAD_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (hasUploadKey) signingConfig signingConfigs.upload
+        }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -18,7 +43,7 @@ android {
     sourceSets { main { assets.srcDirs += "$buildDir/generated/web" } }
 }
 
-// copy the game (play.html, css, js) into the APK's assets so it runs offline
+// copy the game (play.html, css, js) into the app's assets so it runs offline
 def syncWeb = tasks.register('syncWeb', Sync) {
     from(rootProject.file('..')) {
         include 'play.html', 'css/**', 'js/**'

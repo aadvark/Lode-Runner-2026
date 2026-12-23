@@ -27,6 +27,10 @@ this source if Android asks). It's the same game, fully offline, full screen and
 button pauses, and closes the app from the title screen. The APK is rebuilt automatically by GitHub Actions
 (`.github/workflows/android.yml`) whenever `main` changes; the Android project is in `android/`.
 
+**Google Play:** the app is set up for the Play Store: a signed release bundle (`.aab`) is built automatically
+once the upload-key secrets are added. [PLAY_STORE.md](PLAY_STORE.md) walks through publishing step by step, and
+`store/` holds the listing text, icon, feature graphic and screenshots. Privacy policy: [privacy.html](privacy.html).
+
 **To play offline:** open `index.html` in any modern browser (Chrome, Firefox, Edge or Safari). It's the
 game's landing page: hit **Launch game**, or pick an era card to start in that style. You can also open
 `play.html` to go straight into the game. There is nothing to install, no build step and no internet
@@ -132,6 +136,9 @@ The tools need Node.js but the game does not.
 index.html        landing page: intro, the three eras, features, gallery and Launch button (open this)
 play.html         the game itself (play.html?style=1983|y2k|2026 picks a style)
 assets/           screenshots and app icon used by the landing page
+privacy.html      privacy policy (the game collects no data), linked from the store listing
+store/            Google Play listing text, icon, feature graphic and screenshots
+PLAY_STORE.md     step-by-step guide to publishing on Google Play
 android/          Android app project: a full-screen WebView that bundles the game (built into an APK by CI)
 .github/workflows/android.yml   builds the APK and publishes it to the "android-latest" release
 css/style.css     layout, pixelated scaling, touch buttons, 2026 glass interface
